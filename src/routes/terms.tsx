@@ -35,7 +35,9 @@ function TermsPage() {
           OTC gives you temporary chat rooms for text messages. It is free and needs no account. A
           room closes five minutes after its last message, or five minutes after it was created if
           nobody writes, and always one hour after it was created. Its messages are then deleted and
-          cannot be opened again by anyone who was in it, so copy what you need before that.
+          cannot be opened again by anyone who was in it, so copy what you need before that. Our
+          hosting provider may keep recovery copies for up to 30 days, as the{' '}
+          <Link to="/privacy">Privacy Policy</Link> explains.
         </p>
       </LegalSection>
 

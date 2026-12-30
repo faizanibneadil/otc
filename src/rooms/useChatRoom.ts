@@ -103,8 +103,8 @@ export function useChatRoom(roomId: string) {
       setDraft((current) => [...texts, current].filter(Boolean).join(' '))
     }
 
-    // Not right away: React runs effects twice in development, and a socket closed while it is
-    // still connecting stays in the people count
+    // Not right away, only for the dev server: React runs effects twice there, and Cloudflare's Vite
+    // plugin never tells the room about a socket that closed while it was still connecting
     retryTimer = setTimeout(connect)
     return () => {
       clearTimeout(retryTimer)

@@ -528,6 +528,24 @@ describe('message limit per IP address', () => {
     expect(quiet.refused()).toHaveLength(1)
   })
 
+  test('one address gets at most half of a room, even if the limiter lets more through', async () => {
+    const generousLimit = vi.spyOn(env.MESSAGE_LIMIT, 'limit').mockResolvedValue({ success: true })
+    onTestFinished(() => generousLimit.mockRestore())
+
+    const roomId = await createRoom()
+    await useUp('198.51.100.7', roomId)
+    vi.setSystemTime(START + 4_000)
+    const newcomer = await join(roomId, undefined, '198.51.100.7')
+    await flood(newcomer, 1)
+    expect(newcomer.refused()).toMatchObject([{ text: 'spam 1', retryAfter: 6_000 }])
+
+    // The other half is still there for everyone else
+    await useUp('198.51.100.8', roomId)
+
+    vi.setSystemTime(START + 10_000)
+    await say(newcomer, 'my turn')
+  })
+
   test('messages sent at once keep their order', async () => {
     const roomId = await createRoom()
     const ali = await join(roomId, undefined, '198.51.100.6')
@@ -572,6 +590,29 @@ describe('room creation limit', () => {
     // Both are in 2001:db8:0:0::/64
     await createUntilRefused('2001:db8::a:b:c:1')
     expect((await create('2001:db8::d:e:f:2')).status).toBe(429)
+  })
+})
+
+describe('join limit', () => {
+  beforeEach(() => freshPeriod(60))
+
+  const tryJoin = (roomId: string, ip: string) =>
+    exports.default.fetch(url(`/${roomId}`), {
+      headers: { Upgrade: 'websocket', 'CF-Connecting-IP': ip },
+    })
+
+  test('one address is refused after about 60 joins, others are not', async () => {
+    const roomId = await createRoom()
+    // Trying unknown rooms counts too, so room IDs cannot be guessed quickly
+    let joins = 0
+    while (joins <= 120 && (await tryJoin('0000000000', '192.0.2.1')).status === 101) joins++
+    expect(joins).toBeGreaterThanOrEqual(60)
+    expect(joins).toBeLessThanOrEqual(120)
+
+    const refused = await tryJoin(roomId, '192.0.2.1')
+    expect(refused.status).toBe(429)
+    expect(refused.headers.get('Retry-After')).toBe('60')
+    await join(roomId, undefined, '192.0.2.2')
   })
 })
 

@@ -1,20 +1,25 @@
-import { Link } from "@tanstack/react-router"
+import { Link } from '@tanstack/react-router'
+import { cn } from '@/lib/utils'
 
 type HeaderProps = {
-    nav?: React.ReactNode
-    rightSlot?: React.ReactNode
+  nav?: React.ReactNode
+  className?: string
 }
 
-export function Header({ nav, rightSlot }: HeaderProps) {
-    return (
-        <header className="flex items-center justify-between border-b border-border px-6 py-4">
-            <Link to="/" className="flex items-baseline gap-2">
-                <span className="text-lg font-semibold tracking-tight text-foreground">OTC</span>
-                <span className="text-sm text-muted-foreground">One Time Chat</span>
-            </Link>
+export function Header({ nav, className }: HeaderProps) {
+  return (
+    <header
+      className={cn(
+        'flex items-center justify-between gap-4 border-b border-border px-6 py-4',
+        className,
+      )}
+    >
+      <Link to="/" className="flex items-baseline gap-2">
+        <span className="font-heading text-2xl font-extrabold tracking-tight">OTC</span>
+        <span className="hidden text-sm sm:inline">One Time Chat</span>
+      </Link>
 
-            {nav}
-            {rightSlot}
-        </header>
-    )
+      {nav}
+    </header>
+  )
 }

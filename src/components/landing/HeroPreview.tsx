@@ -1,59 +1,43 @@
-import { useEffect, useState } from "react"
+import { Users } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
-// Ye sirf landing page ke liye illustration he — real data nahi,
-// countdown ek loop me demo ke tor pr tick karta rehta he
-const DEMO_START_SECONDS = 9 * 60 + 47
+const messages = [
+  { text: 'Is everyone okay with 7 instead of 6?' },
+  { text: 'Works for me', mine: true },
+  { text: 'Same. Which gate are we meeting at?' },
+  { text: 'Gate 4, next to the tea stall', mine: true },
+]
 
+/** An illustration of a chat room, not a real one. It runs off the bottom of the hero. */
 export function HeroPreview() {
-    const [secondsLeft, setSecondsLeft] = useState(DEMO_START_SECONDS)
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setSecondsLeft((current) => (current <= 0 ? DEMO_START_SECONDS : current - 1))
-        }, 1000)
-
-        return () => clearInterval(interval)
-    }, [])
-
-    const minutes = Math.floor(secondsLeft / 60)
-    const seconds = secondsLeft % 60
-    const isLowTime = secondsLeft <= 120
-
-    return (
-        <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-lg">
-            <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
-                <div className="flex items-baseline gap-2">
-                    <span className="text-sm font-semibold text-foreground">OTC</span>
-                    <span className="text-xs text-muted-foreground">One Time Chat</span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                    <span
-                        className={`h-1.5 w-1.5 rounded-full ${isLowTime ? "bg-destructive" : "bg-primary"}`}
-                    />
-                    <span
-                        className={`font-mono text-xs tabular-nums ${isLowTime ? "text-destructive" : "text-muted-foreground"}`}
-                    >
-                        {minutes}:{seconds.toString().padStart(2, "0")}
-                    </span>
-                </div>
-            </div>
-
-            <div className="space-y-2">
-                <div className="flex justify-start">
-                    <div className="max-w-[75%] rounded-2xl border border-border bg-background px-3 py-1.5">
-                        <p className="text-[11px] font-medium text-muted-foreground">Sara</p>
-                        <p className="text-xs text-foreground">Send me the link when you&apos;re ready</p>
-                    </div>
-                </div>
-
-                <div className="flex justify-end">
-                    <div className="max-w-[75%] rounded-2xl bg-primary px-3 py-1.5 text-primary-foreground">
-                        <p className="text-[11px] font-medium text-primary-foreground/70">You</p>
-                        <p className="text-xs">Sent — no login needed on your end</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    )
+  return (
+    <div
+      aria-hidden="true"
+      className="mx-auto w-full max-w-4xl rounded-t-[2rem] bg-card text-card-foreground shadow-2xl shadow-black/30"
+    >
+      <div className="flex items-center justify-between gap-4 border-b px-5 py-4 text-sm md:px-8">
+        <span className="room-id font-medium">Room k7m2x9p4qd</span>
+        <span className="flex items-center gap-4 text-muted-foreground tabular-nums">
+          <span className="flex items-center gap-1.5">
+            <Users className="size-4" />4
+          </span>
+          <span className="hidden sm:inline">Closes in 4:52</span>
+        </span>
+      </div>
+      <div className="flex flex-col gap-2.5 px-5 pt-6 pb-10 md:px-8">
+        {messages.map(({ text, mine }, index) => (
+          <p
+            key={text}
+            style={{ animationDelay: `${300 + index * 350}ms` }}
+            className={cn(
+              'w-fit max-w-[80%] rounded-3xl px-4 py-2.5 text-left fill-mode-backwards motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in motion-safe:slide-in-from-bottom-4',
+              mine ? 'self-end bg-primary text-primary-foreground' : 'bg-muted',
+            )}
+          >
+            {text}
+          </p>
+        ))}
+      </div>
+    </div>
+  )
 }

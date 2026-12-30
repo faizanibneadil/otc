@@ -47,3 +47,10 @@ export function parseClientEvent(data: unknown): ClientEvent | null {
   if (!text || text.length > MAX_MESSAGE_LENGTH) return null
   return { type: 'message', text }
 }
+
+/** Finds the room ID in what a person typed or pasted: the ID itself or a room link. */
+export function parseRoomId(input: string) {
+  // Same alphabet and length as generateRoomId in rooms.server.ts
+  const pattern = /(?<![0-9a-z])[0-9a-hjkmnp-tv-z]{10}(?![0-9a-z])/
+  return input.replace(/\s/g, '').toLowerCase().match(pattern)?.[0] ?? null
+}

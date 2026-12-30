@@ -9,30 +9,46 @@ test.use({
   },
 })
 
+// The pages that share the LegalPage layout
 const pages = [
   {
     path: '/terms',
     link: 'Terms',
-    title: 'Terms and Conditions',
-    sections: ['What is not allowed', 'Your messages', 'No guarantees'],
+    title: 'Terms and Conditions | OTC',
+    heading: 'Terms and Conditions',
+    texts: ['Last updated:', 'What is not allowed', 'Your messages', 'No guarantees'],
     other: { link: 'Privacy Policy', path: '/privacy' },
   },
   {
     path: '/privacy',
     link: 'Privacy',
-    title: 'Privacy Policy',
-    sections: ['What you write in a room', 'What is stored in your browser', 'Advertising'],
+    title: 'Privacy Policy | OTC',
+    heading: 'Privacy Policy',
+    texts: [
+      'Last updated:',
+      'What you write in a room',
+      'What is stored in your browser',
+      'Advertising',
+    ],
     other: { link: 'Terms and Conditions', path: '/terms' },
+  },
+  {
+    path: '/how-it-works',
+    link: 'How it works',
+    title: 'How Temporary Chat Rooms Work | OTC',
+    heading: 'How it works',
+    texts: ['How to start a temporary chat', 'Who can read a room?', 'Does it cost anything?'],
+    other: { link: 'Privacy Policy', path: '/privacy' },
   },
 ]
 
-for (const { path, link, title, sections, other } of pages) {
+for (const { path, link, title, heading, texts, other } of pages) {
   test.describe(path, () => {
     test('is complete in the server HTML', async ({ request }) => {
       const response = await request.get(path)
       expect(response.status()).toBe(200)
       const html = await response.text()
-      for (const text of [`<title>${title} | OTC</title>`, 'Last updated:', ...sections]) {
+      for (const text of [`<title>${title}</title>`, ...texts]) {
         expect(html).toContain(text)
       }
       // an operator detail that nobody filled in, like [CONTACT EMAIL]
@@ -50,7 +66,7 @@ for (const { path, link, title, sections, other } of pages) {
       await page.goto(path, { waitUntil: 'networkidle' })
       await expect(description).toHaveCount(1)
       await expect(description).not.toHaveAttribute('content', homeDescription!)
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
       expect(errors).toEqual([])
     })
 
@@ -60,7 +76,7 @@ for (const { path, link, title, sections, other } of pages) {
       await page.goto('/', { waitUntil: 'networkidle' })
       await page.getByRole('contentinfo').getByRole('link', { name: link }).click()
       await expect(page).toHaveURL(path)
-      await expect(page).toHaveTitle(`${title} | OTC`)
+      await expect(page).toHaveTitle(title)
       await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
 
       await page.getByRole('banner').getByRole('link', { name: 'OTC' }).click()
@@ -86,6 +102,14 @@ for (const { path, link, title, sections, other } of pages) {
     }
   })
 }
+
+test('How it works leads to the place to create a room, and shows no date', async ({ page }) => {
+  await page.goto('/how-it-works', { waitUntil: 'networkidle' })
+  await expect(page.getByText('Last updated')).toHaveCount(0)
+  await page.getByRole('main').getByRole('link', { name: 'Create or join a room' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeInViewport({ ratio: 1 })
+})
 
 for (const [name, title] of [
   ['Terms', 'Terms and Conditions'],

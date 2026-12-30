@@ -2,6 +2,14 @@ import { createRootRoute, HeadContent, Link, Outlet, Scripts } from '@tanstack/r
 import { SITE_URL } from '@/lib/site'
 import globalsCss from '@/styles/globals.css?url'
 
+// Inline, because the browser can offer the install before the app's own JavaScript has loaded.
+// InstallBubble.tsx uses the saved event.
+const installScript = `
+addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); window.installPrompt = event })
+addEventListener('appinstalled', () => { window.installPrompt = undefined })
+navigator.serviceWorker?.register('/sw.js').catch(console.error)
+`
+
 export const Route = createRootRoute({
   head: ({ matches }) => ({
     meta: [
@@ -27,7 +35,10 @@ export const Route = createRootRoute({
       { rel: 'canonical', href: SITE_URL + matches.at(-1)!.pathname },
       { rel: 'stylesheet', href: globalsCss },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'apple-touch-icon', href: '/icon-192.png' },
+      { rel: 'manifest', href: '/manifest.webmanifest' },
     ],
+    scripts: [{ children: installScript }],
   }),
   component: RootDocument,
   notFoundComponent: NotFound,

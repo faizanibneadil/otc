@@ -6,10 +6,12 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'OTC — One Time Chat' },
+      // Pages set their own title, so this one is left for the 404 page
+      { title: 'Page not found | OTC' },
       {
         name: 'description',
-        content: 'Create a chat link that disappears. No sign-up, no history, no trace.',
+        content:
+          'Create a temporary chat room, share its ID and talk. No sign-up. The room closes after five minutes without a message.',
       },
     ],
     links: [

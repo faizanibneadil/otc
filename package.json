@@ -26,6 +26,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.3.3",
     "lucide-react": "^1.96.0",
+    "partyserver": "^0.5.10",
     "react": "19.2.6",
     "react-dom": "19.2.6"
   },

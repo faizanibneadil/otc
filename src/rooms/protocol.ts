@@ -1,0 +1,40 @@
+// What the browser and a room say to each other. Safe to import from both sides.
+
+export const MAX_MESSAGE_LENGTH = 2000
+
+/** WebSocket close code: the room has expired or never existed, so reconnecting is pointless. */
+export const ROOM_ENDED_CODE = 4404
+
+export type ChatMessage = {
+  id: number
+  /** Same person, same value, for as long as they connect with the same `_pk`. */
+  senderId: string
+  text: string
+  sentAt: number
+}
+
+/** Browser to room, as JSON. */
+export type ClientEvent = { type: 'message'; text: string }
+
+/** Room to browser, as JSON. Times are Unix milliseconds. */
+export type ServerEvent =
+  | { type: 'welcome'; senderId: string; messages: ChatMessage[]; expiresAt: number }
+  | { type: 'message'; message: ChatMessage; expiresAt: number }
+  | { type: 'people'; count: number }
+
+/** Returns null for anything that is not a valid event, because clients can send any data. */
+export function parseClientEvent(data: unknown): ClientEvent | null {
+  if (typeof data !== 'string') return null
+
+  let event: Partial<ClientEvent> | null
+  try {
+    event = JSON.parse(data)
+  } catch {
+    return null
+  }
+
+  if (event?.type !== 'message' || typeof event.text !== 'string') return null
+  const text = event.text.trim()
+  if (!text || text.length > MAX_MESSAGE_LENGTH) return null
+  return { type: 'message', text }
+}

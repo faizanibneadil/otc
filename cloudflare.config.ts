@@ -1,10 +1,14 @@
-import { defineConfig } from 'cf/config'
+import { defineConfig, exports } from 'cf/config'
+import * as entrypoint from './src/server.ts' with { type: 'cf-worker' }
 
 export default defineConfig({
   worker: {
     name: 'otc',
-    entrypoint: '@tanstack/react-start/server-entry',
+    entrypoint,
     compatibilityDate: '2026-12-17',
     observability: { enabled: true },
+    exports: {
+      ChatRoom: exports.durableObject({ storage: 'sqlite' }),
+    },
   },
 })

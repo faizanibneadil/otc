@@ -2,7 +2,7 @@
 
 export const MAX_MESSAGE_LENGTH = 2000
 
-/** Longest `_pk` a browser may connect with. PartyServer cannot take a longer one. */
+/** Longest `_pk` a browser may connect with, in UTF-8 bytes. Cloudflare cannot tag a socket with more. */
 export const MAX_KEY_LENGTH = 256
 
 /** WebSocket close code: the room has expired or never existed, so reconnecting is pointless. */

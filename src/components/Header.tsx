@@ -16,7 +16,7 @@ export function Header({ nav, className }: HeaderProps) {
     >
       <Link to="/" className="flex items-baseline gap-2">
         <span className="font-heading text-2xl font-extrabold tracking-tight">OTC</span>
-        <span className="hidden text-sm opacity-85 sm:inline">One Time Chat</span>
+        <span className="hidden text-sm sm:inline">One Time Chat</span>
       </Link>
 
       {nav}

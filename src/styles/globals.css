@@ -1,5 +1,5 @@
 @import "@fontsource-variable/inter";
-@import "@fontsource-variable/bricolage-grotesque/standard.css";
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -55,7 +55,7 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.923 0.003 48.717);
     --input: oklch(0.923 0.003 48.717);
-    --ring: oklch(0.709 0.01 56.259);
+    --ring: oklch(0.5 0.013 58.071);
     --radius: 0.875rem;
 }
 
@@ -82,7 +82,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-current;
     }
   body {
     @apply bg-background text-foreground;

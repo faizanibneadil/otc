@@ -14,6 +14,7 @@ test('homepage hydrates without errors', async ({ page }) => {
     await slider.press('End')
     await expect(page.getByText('Closed', { exact: true })).toBeVisible({ timeout: 500 })
   }).toPass()
+  await expect(slider).toHaveAttribute('aria-valuetext', '5 minutes, room closed')
   expect(errors).toEqual([])
 })
 
@@ -41,14 +42,16 @@ test('Create a new room says so when it fails', async ({ page }) => {
   await page.route('/api/rooms', (route) => route.fulfill({ status: 500 }))
   await page.goto('/', { waitUntil: 'networkidle' })
   const button = page.getByRole('button', { name: 'Create a new room' }).first()
-  await button.click()
+  await button.press('Enter')
   await expect(page.getByText('The room could not be created')).toBeVisible()
   await expect(button).toBeEnabled()
+  await expect(button).toBeFocused()
 })
 
 for (const typed of [
   'k7m2x9p4qd',
   ' K7M2X 9P4QD ',
+  '“k7m2x9p4qd.”',
   'https://otc.devslix.com/room/k7m2x9p4qd?utm_source=whatsapp',
 ]) {
   test(`joining with "${typed}" opens the room`, async ({ page }) => {
@@ -70,3 +73,14 @@ for (const typed of ['', 'hello', 'k7m2x9p4qdd', 'illouillou']) {
     await expect(page).toHaveURL('/')
   })
 }
+
+test('Create and Join are disabled until the JavaScript has loaded', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Create a new room' }).first()).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Join room' }).first()).toBeDisabled()
+  await page.close()
+})

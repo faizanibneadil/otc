@@ -5,6 +5,13 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A window with little height for messages. The second part is an Android phone with its keyboard open:
+   the page is then wide for its height. Not focus: the message box also has that without a keyboard. */
+@custom-variant cramped {
+    @media (max-height: 30rem), (pointer: coarse) and (max-height: 40rem) and (min-aspect-ratio: 7/10) {
+        @slot;
+    }
+}
 
 @theme inline {
     --font-heading: "Bricolage Grotesque Variable", var(--font-sans);

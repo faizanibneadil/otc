@@ -1,12 +1,14 @@
 import { Link } from '@tanstack/react-router'
+import { Logo } from '@/components/Logo'
 import { cn } from '@/lib/utils'
 
 type HeaderProps = {
   nav?: React.ReactNode
   className?: string
+  compact?: boolean
 }
 
-export function Header({ nav, className }: HeaderProps) {
+export function Header({ nav, className, compact }: HeaderProps) {
   return (
     <header
       className={cn(
@@ -14,9 +16,8 @@ export function Header({ nav, className }: HeaderProps) {
         className,
       )}
     >
-      <Link to="/" className="flex items-baseline gap-2">
-        <span className="font-heading text-2xl font-extrabold tracking-tight">OTC</span>
-        <span className="hidden text-sm sm:inline">One Time Chat</span>
+      <Link to="/">
+        <Logo compact={compact} />
       </Link>
 
       {nav}

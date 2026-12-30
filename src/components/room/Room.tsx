@@ -4,6 +4,7 @@ import { type FormEvent, type ReactNode, type RefObject, useLayoutEffect, useRef
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
 import { RoomStarter } from '@/components/landing/RoomStarter'
+import { useCreateRoom } from '@/components/landing/useCreateRoom'
 import { Countdown } from '@/components/room/Countdown'
 import { CopyLinkButton } from '@/components/room/CopyLinkButton'
 import { MessageList } from '@/components/room/MessageList'
@@ -48,6 +49,7 @@ export function Room({ roomId }: { roomId: string }) {
   return (
     <div className="flex h-dvh flex-col">
       <Header
+        compact
         className="px-4 py-3 sm:px-6"
         nav={
           <div className="flex items-center gap-2 text-sm sm:gap-5">
@@ -148,7 +150,7 @@ function RoomClosed() {
           Rooms close after five minutes without a message, or one hour after they start. If this
           one should be open, check its ID.
         </p>
-        <RoomStarter />
+        <RoomStarter {...useCreateRoom()} />
         <LegalNote />
       </main>
     </div>

@@ -1,6 +1,6 @@
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
-import { exports } from 'cloudflare:workers'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { env, exports } from 'cloudflare:workers'
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import {
   type ChatMessage,
   MAX_KEY_LENGTH,
@@ -32,9 +32,9 @@ async function createRoom() {
 }
 
 /** Connects like a browser does and records everything the room sends. */
-async function connect(roomId: string, secret: string = crypto.randomUUID()) {
+async function connect(roomId: string, secret: string = crypto.randomUUID(), ip?: string) {
   const response = await exports.default.fetch(url(`/${roomId}?_pk=${secret}`), {
-    headers: { Upgrade: 'websocket' },
+    headers: { Upgrade: 'websocket', ...(ip && { 'CF-Connecting-IP': ip }) },
   })
   expect(response.status).toBe(101)
 
@@ -65,8 +65,8 @@ async function connect(roomId: string, secret: string = crypto.randomUUID()) {
   }
 }
 
-async function join(roomId: string, secret?: string) {
-  const person = await connect(roomId, secret)
+async function join(roomId: string, secret?: string, ip?: string) {
+  const person = await connect(roomId, secret, ip)
   await vi.waitFor(() => expect(person.welcomes()).toHaveLength(1))
   return { ...person, welcome: person.welcomes()[0] }
 }
@@ -76,6 +76,23 @@ async function say(person: Awaited<ReturnType<typeof join>>, text: string) {
   person.say(text)
   await vi.waitFor(() => expect(person.texts().at(-1)).toBe(text))
   return person.lastMessage()
+}
+
+/** Sends numbered messages all at once and waits until each is shown or refused. */
+async function flood(person: Awaited<ReturnType<typeof join>>, count: number) {
+  const answered = () => person.ownTexts().length + person.refused().length
+  const before = answered()
+  for (let n = 1; n <= count; n++) person.say(`spam ${n}`)
+  await vi.waitFor(() => expect(answered()).toBe(before + count))
+}
+
+/**
+ * Cloudflare's limiter counts in real time, and locally it starts over at every full period. Waits
+ * for the next one if this one is almost over, so that a test does not run across both.
+ */
+async function freshPeriod(seconds: number) {
+  const left = seconds * 1000 - (vi.getRealSystemTime() % (seconds * 1000))
+  if (left < 4000) await new Promise((resolve) => setTimeout(resolve, left + 50))
 }
 
 async function expectEnded(roomId: string) {
@@ -304,6 +321,8 @@ describe('deletion', () => {
     const ali = await join(roomId)
     setMinute(4)
     await say(ali, 'just in time')
+    // Moving the alarm for every message would cost a database write each time
+    expect(await alarmOf(roomId)).toBe(START + 5 * MINUTE)
     setMinute(5)
     await fireAlarm(roomId)
 
@@ -356,14 +375,6 @@ describe('deletion', () => {
 })
 
 describe('message limits', () => {
-  /** Sends numbered messages all at once and waits until each is shown or refused. */
-  async function flood(person: Awaited<ReturnType<typeof join>>, count: number) {
-    const answered = () => person.ownTexts().length + person.refused().length
-    const before = answered()
-    for (let n = 1; n <= count; n++) person.say(`spam ${n}`)
-    await vi.waitFor(() => expect(answered()).toBe(before + count))
-  }
-
   test('the 11th message in 10 seconds is refused, not saved and not shown', async () => {
     const roomId = await createRoom()
     const [spammer, sara] = [await join(roomId), await join(roomId)]
@@ -446,7 +457,91 @@ describe('message limits', () => {
   })
 })
 
+describe('message limit per IP address', () => {
+  beforeEach(() => freshPeriod(10))
+
+  /** Joins as several people from one address and sends 50 messages, which uses up its limit. */
+  async function useUp(ip: string, roomId: string) {
+    for (let n = 0; n < 5; n++) {
+      const sender = await join(roomId, undefined, ip)
+      await flood(sender, 10)
+      expect(sender.refused()).toEqual([])
+    }
+  }
+
+  test('one address can send 50 in 10 seconds in all rooms together', async () => {
+    const [first, second] = [await createRoom(), await createRoom()]
+    await useUp('198.51.100.1', first)
+
+    for (const roomId of [first, second]) {
+      const newcomer = await join(roomId, undefined, '198.51.100.1')
+      await flood(newcomer, 1)
+      expect(newcomer.refused()).toEqual([
+        { type: 'rate-limited', text: 'spam 1', retryAfter: 10_000 },
+      ])
+    }
+    expect((await join(first)).welcome.messages).toHaveLength(50)
+    expect((await join(second)).welcome.messages).toEqual([])
+  })
+
+  test('someone else in the same room can still write', async () => {
+    const roomId = await createRoom()
+    await useUp('198.51.100.2', roomId)
+    const sara = await join(roomId, undefined, '198.51.100.3')
+    await flood(sara, 10)
+    expect(sara.refused()).toEqual([])
+  })
+
+  test('nor can one address block the others by flooding through many connections', async () => {
+    const roomId = await createRoom()
+    const sara = await join(roomId, undefined, '198.51.100.4')
+    const spammers = await Promise.all(
+      Array.from({ length: 20 }, () => join(roomId, undefined, '203.0.113.4')),
+    )
+    // The local limiter answers at once. A real one takes a moment, with many messages waiting.
+    const limit = env.MESSAGE_LIMIT.limit.bind(env.MESSAGE_LIMIT)
+    const slowLimit = vi.spyOn(env.MESSAGE_LIMIT, 'limit').mockImplementation(async (options) => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      return limit(options)
+    })
+    onTestFinished(() => slowLimit.mockRestore())
+
+    for (const spammer of spammers) for (let n = 0; n < 10; n++) spammer.say('spam')
+    await flood(sara, 5)
+    expect(sara.refused()).toEqual([])
+  })
+
+  test('changing address inside one IPv6 network does not help', async () => {
+    const roomId = await createRoom()
+    await useUp('2001:db8:5:6::1', roomId)
+    const same = await join(roomId, undefined, '2001:db8:5:6:a:b:c:d')
+    await flood(same, 1)
+    expect(same.refused()).toHaveLength(1)
+  })
+
+  test('is still counted after the room hibernates', async () => {
+    const roomId = await createRoom()
+    const quiet = await join(roomId, undefined, '198.51.100.5')
+    await useUp('198.51.100.5', roomId)
+    await evictDurableObject(stubOf(roomId))
+    await flood(quiet, 1)
+    expect(quiet.refused()).toHaveLength(1)
+  })
+
+  test('messages sent at once keep their order', async () => {
+    const roomId = await createRoom()
+    const ali = await join(roomId, undefined, '198.51.100.6')
+    await flood(ali, 10)
+    const { welcome } = await join(roomId)
+    expect(welcome.messages.map(({ text }) => text)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `spam ${index + 1}`),
+    )
+  })
+})
+
 describe('room creation limit', () => {
+  beforeEach(() => freshPeriod(60))
+
   // The limiter counts in real time and approximately, so these do not expect an exact number
   const create = (ip: string) =>
     exports.default.fetch(url(''), { method: 'POST', headers: { 'CF-Connecting-IP': ip } })

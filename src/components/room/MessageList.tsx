@@ -9,7 +9,7 @@ export const MessageList = memo(function MessageList({ messages, ownId }: Messag
     // mb-auto keeps a short chat at the top of the bottom-anchored scroller
     <div role="log" className="mb-auto flex flex-col gap-1.5 py-6">
       {messages.length === 0 && (
-        <p className="text-center text-muted-foreground">
+        <p className="self-center rounded-3xl bg-card px-4 py-2.5 text-center">
           No messages yet. Copy the room link and send it to the people you want here.
         </p>
       )}
@@ -26,7 +26,7 @@ export const MessageList = memo(function MessageList({ messages, ownId }: Messag
             )}
           >
             {startsRun && (
-              <span className={cn('px-4 text-xs text-muted-foreground', mine && 'sr-only')}>
+              <span className={cn('px-4 text-xs font-medium', mine && 'sr-only')}>
                 {mine ? 'You' : senderName}
               </span>
             )}
@@ -34,7 +34,7 @@ export const MessageList = memo(function MessageList({ messages, ownId }: Messag
               dir="auto"
               className={cn(
                 'max-w-full rounded-3xl px-4 py-2.5 wrap-anywhere whitespace-pre-wrap',
-                mine ? 'bg-primary text-primary-foreground' : 'bg-muted',
+                mine ? 'bg-primary text-primary-foreground' : 'bg-card',
               )}
             >
               {text}

@@ -17,7 +17,7 @@ export function Countdown({ closesAt, onTimeUp }: CountdownProps) {
   }, [closesAt, onTimeUp])
 
   return (
-    <span className="text-muted-foreground tabular-nums">
+    <span className="tabular-nums">
       <span className="max-sm:sr-only">Closes in </span>
       {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
     </span>

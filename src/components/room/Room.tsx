@@ -1,6 +1,13 @@
 import { Link, useHydrated } from '@tanstack/react-router'
 import { Users } from 'lucide-react'
-import { type FormEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react'
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
 import { RoomStarter } from '@/components/landing/RoomStarter'
@@ -18,7 +25,12 @@ export function Room({ roomId }: { roomId: string }) {
   const room = useChatRoom(roomId)
   const { status, senderId, name, peopleCount, closesAt, draft, waitSeconds } = room
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const hydrated = useHydrated()
+  // Not autoFocus: that would focus the input while it is still read-only
+  useEffect(() => {
+    if (hydrated) inputRef.current?.focus()
+  }, [hydrated])
   useScrollAnchor(scrollerRef, room.messages)
 
   if (status === 'ended') return <RoomClosed />
@@ -48,7 +60,7 @@ export function Room({ roomId }: { roomId: string }) {
   else {
     notice = (
       <>
-        You are <span className="font-medium text-foreground">{name}</span>
+        You are <span className="font-medium">{name}</span>
       </>
     )
   }
@@ -57,7 +69,7 @@ export function Room({ roomId }: { roomId: string }) {
     <div className="flex h-dvh flex-col">
       <Header
         compact
-        className="px-4 py-3 sm:px-6"
+        className="border-transparent bg-primary px-4 py-3 text-primary-foreground sm:px-6"
         nav={
           <div className="flex items-center gap-2 text-sm sm:gap-5">
             <h1 className="room-id font-medium">
@@ -65,7 +77,7 @@ export function Room({ roomId }: { roomId: string }) {
               <span className="select-all">{roomId}</span>
             </h1>
             {peopleCount !== undefined && (
-              <span className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
+              <span className="flex items-center gap-1.5 tabular-nums">
                 <Users aria-hidden="true" className="size-4" />
                 {peopleCount}{' '}
                 <span className="max-sm:sr-only">{peopleCount === 1 ? 'person' : 'people'}</span>
@@ -79,7 +91,8 @@ export function Room({ roomId }: { roomId: string }) {
 
       {/* Ads: beside the chat on wide screens, above it on smaller ones. Never AdSense, which bans chat pages. */}
       <AdSlot className="min-h-[50px] shrink-0 border-b p-2 md:min-h-[50px] lg:hidden" />
-      <div className="flex min-h-0 flex-1 justify-center">
+      {/* The see-through white layer softens the doodles, so that they stay behind the messages */}
+      <div className="flex min-h-0 flex-1 justify-center bg-primary/20 bg-[linear-gradient(#fff8,#fff8),url(/doodles.svg)]">
         <AdSlot className="mx-0 w-[192px] shrink-0 p-4 max-lg:hidden xl:w-[332px]" />
         <main className="flex min-w-0 max-w-3xl flex-1 flex-col">
           <div
@@ -92,12 +105,13 @@ export function Room({ roomId }: { roomId: string }) {
             {senderId && <MessageList messages={room.messages} ownId={senderId} />}
           </div>
 
-          <form onSubmit={send} className="px-4 pt-2 pb-4 sm:px-6">
-            <p role="status" className="px-5 text-sm text-muted-foreground not-empty:pb-2">
+          <form onSubmit={send} className="px-4 pt-3 pb-4 sm:px-6">
+            <p role="status" className="px-5 text-sm not-empty:pb-2">
               {notice}
             </p>
             <div className="flex gap-2">
               <Input
+                ref={inputRef}
                 aria-label="Message"
                 placeholder="Message"
                 name="message"
@@ -108,7 +122,7 @@ export function Room({ roomId }: { roomId: string }) {
                 readOnly={!hydrated}
                 value={draft}
                 onChange={(event) => room.setDraft(event.target.value)}
-                className="h-12 px-5 md:text-base"
+                className="h-12 bg-card px-5 md:text-base"
               />
               <Button
                 type="submit"
@@ -123,7 +137,7 @@ export function Room({ roomId }: { roomId: string }) {
                 Send
               </Button>
             </div>
-            <LegalNote className="pt-2 text-muted-foreground" />
+            <LegalNote className="pt-2" />
           </form>
         </main>
         <AdSlot className="mx-0 w-[192px] shrink-0 p-4 max-lg:hidden xl:w-[332px]" />

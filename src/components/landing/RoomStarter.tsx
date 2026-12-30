@@ -16,7 +16,7 @@ export function RoomStarter() {
   const [createError, setCreateError] = useState(false)
   const [joinError, setJoinError] = useState(false)
 
-  const openRoom = (roomId: string) => navigate({ href: `/room/${roomId}` })
+  const openRoom = (roomId: string) => navigate({ to: '/room/$roomId', params: { roomId } })
 
   async function createRoom() {
     setCreating(true)

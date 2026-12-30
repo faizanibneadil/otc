@@ -21,7 +21,8 @@ export type ClientEvent = { type: 'message'; text: string }
 
 /** Room to browser, as JSON. Times are Unix milliseconds. */
 export type ServerEvent =
-  | { type: 'welcome'; senderId: string; messages: ChatMessage[]; expiresAt: number }
+  /** `now` is the server's clock, so a wrong clock in the browser does not matter. */
+  | { type: 'welcome'; senderId: string; messages: ChatMessage[]; expiresAt: number; now: number }
   | { type: 'message'; message: ChatMessage; expiresAt: number }
   | { type: 'people'; count: number }
   /**

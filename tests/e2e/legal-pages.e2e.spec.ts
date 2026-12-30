@@ -1,7 +1,13 @@
 import { test, expect } from '@playwright/test'
 
-// The operator's name, country and email in src/lib/operator.ts are still placeholders,
-// so nothing here depends on them.
+// One IP address may create only 10 rooms a minute, so every test gets its own
+test.use({
+  // oxlint-disable-next-line no-empty-pattern -- Playwright needs the braces
+  extraHTTPHeaders: async ({}, use) => {
+    const byte = () => Math.floor(Math.random() * 256)
+    await use({ 'CF-Connecting-IP': `10.${byte()}.${byte()}.${byte()}` })
+  },
+})
 
 const pages = [
   {
@@ -29,6 +35,8 @@ for (const { path, link, title, sections, other } of pages) {
       for (const text of [`<title>${title} | OTC</title>`, 'Last updated:', ...sections]) {
         expect(html).toContain(text)
       }
+      // an operator detail that nobody filled in, like [CONTACT EMAIL]
+      expect(html).not.toMatch(/\[[A-Z ]+\]/)
     })
 
     test('has its own description, one main heading and no errors', async ({ page }) => {

@@ -59,6 +59,7 @@ export class ChatRoom extends Server {
       senderId,
       messages: this.recentMessages(),
       expiresAt: life.expiresAt,
+      now: Date.now(),
     })
     this.announcePeopleCount()
   }

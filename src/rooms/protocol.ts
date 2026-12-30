@@ -18,9 +18,16 @@ export type ClientEvent = { type: 'message'; text: string }
 
 /** Room to browser, as JSON. Times are Unix milliseconds. */
 export type ServerEvent =
-  | { type: 'welcome'; senderId: string; messages: ChatMessage[]; expiresAt: number }
+  /** `now` is the server's clock, so a wrong clock in the browser does not matter. */
+  | { type: 'welcome'; senderId: string; messages: ChatMessage[]; expiresAt: number; now: number }
   | { type: 'message'; message: ChatMessage; expiresAt: number }
   | { type: 'people'; count: number }
+  /**
+   * Only to the sender: the message was not saved or shown to anyone, because the sender or the
+   * whole room is sending too fast. `text` is that message, to put back in the input.
+   * `retryAfter` is how many milliseconds to wait, so a wrong clock in the browser does not matter.
+   */
+  | { type: 'rate-limited'; text: string; retryAfter: number }
 
 /** Returns null for anything that is not a valid event, because clients can send any data. */
 export function parseClientEvent(data: unknown): ClientEvent | null {

@@ -9,6 +9,7 @@ const ECHO_TIMEOUT = 10_000
 export function useChatRoom(roomId: string) {
   const [status, setStatus] = useState<'connecting' | 'open' | 'ended'>('connecting')
   const [senderId, setSenderId] = useState<string>()
+  const [name, setName] = useState<string>()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [peopleCount, setPeopleCount] = useState<number>()
   /** On this browser's clock. */
@@ -83,6 +84,7 @@ export function useChatRoom(roomId: string) {
             clockOffset = Date.now() - event.now
             ownId = event.senderId
             setSenderId(event.senderId)
+            setName(event.name)
             setMessages(event.messages)
             setClosesAt(event.expiresAt + clockOffset)
             setStatus('open')
@@ -133,6 +135,7 @@ export function useChatRoom(roomId: string) {
   return {
     status,
     senderId,
+    name,
     messages,
     peopleCount,
     closesAt,

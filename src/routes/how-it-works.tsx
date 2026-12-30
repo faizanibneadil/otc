@@ -65,20 +65,24 @@ function HowItWorksPage() {
       <LegalSection title="What people can use it for">
         <ul>
           <li>
-            Selling something online: give a buyer a room ID instead of your phone number, and agree
-            on the price and the pickup there.
+            Selling something online: give a buyer a room link and{' '}
+            <Link to="/chat-without-phone-number">keep your phone number to yourself</Link>.
           </li>
           <li>
-            Getting a group to one decision, such as where to eat or who is driving, without adding
-            one more group to everyone&rsquo;s phone.
+            Getting a group to one decision, such as where to eat or who is driving, with a{' '}
+            <Link to="/group-chat-without-app">group chat that needs no app</Link>.
           </li>
           <li>
-            Moving a link to your other device: open the same room on your laptop and your phone,
-            paste the text on one and copy it from the other.
+            Moving a link to your other device:{' '}
+            <Link to="/send-text-from-phone-to-pc">send text from your phone to your PC</Link>.
           </li>
           <li>
-            Taking questions in a class or at a meetup: put the room ID on the screen, and people
-            can ask without saying who they are.
+            Taking questions in a class or at a meetup, in an{' '}
+            <Link to="/anonymous-chat-room">anonymous chat room</Link>.
+          </li>
+          <li>
+            Talking about something nobody needs to keep, in a{' '}
+            <Link to="/disappearing-messages">chat that deletes itself</Link>.
           </li>
         </ul>
       </LegalSection>

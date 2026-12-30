@@ -37,7 +37,7 @@ function HomePage() {
   return (
     <>
       {/* One screen high. The equal rows around <main> keep it in the exact centre despite the header. */}
-      <div className="grid min-h-svh grid-cols-1 grid-rows-[1fr_auto_1fr] bg-primary text-primary-foreground">
+      <div className="grid min-h-svh grid-cols-1 grid-rows-[1fr_auto_1fr] bg-primary bg-[url(/doodles.svg)] text-primary-foreground">
         <Header
           className="flex-wrap self-start border-transparent"
           nav={

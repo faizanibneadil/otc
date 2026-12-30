@@ -195,3 +195,12 @@ test('the page is in the HTML before any script runs', async ({ request }) => {
     expect(html).toContain(text)
   }
 })
+
+test('the doodles cover the first screen, and not the footer', async ({ page, request }) => {
+  await open(page)
+  const firstScreen = page.getByRole('main').locator('..')
+  await expect(firstScreen).toHaveCSS('background-image', /doodles\.svg/)
+  await expect(page.getByRole('contentinfo')).toHaveCSS('background-image', 'none')
+  const doodles = await request.get('/doodles.svg')
+  expect(doodles.headers()['content-type']).toContain('image/svg+xml')
+})

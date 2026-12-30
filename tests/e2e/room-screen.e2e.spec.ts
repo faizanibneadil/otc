@@ -87,6 +87,19 @@ test('a blank message is not sent', async ({ page }) => {
   await expect(chat(page)).toHaveText('Youreal')
 })
 
+test('a message over 2000 characters is explained and not sent', async ({ page }) => {
+  await createRoom(page)
+  await input(page).fill('x'.repeat(2001))
+  await expect(page.getByText('Messages can have up to 2000 characters.')).toBeVisible()
+  await expect(sendButton(page)).toBeDisabled()
+  await input(page).press('Enter')
+  await expect(input(page)).toHaveValue('x'.repeat(2001))
+
+  await input(page).fill('x'.repeat(2000))
+  await input(page).press('Enter')
+  await expect(chat(page)).toHaveText(`You${'x'.repeat(2000)}`)
+})
+
 test("a refresh keeps everyone's side of the chat and the people count", async ({
   page,
   browser,
@@ -143,6 +156,7 @@ test('sending too fast gives the message back until the wait is over', async ({
     await input(page).press('Enter')
   }
   await expect(page.getByText(/^You're sending too fast\. Try again in \d+ sec\.$/)).toBeVisible()
+  await expect(page.getByText('Try again in 7 sec.')).toBeVisible()
   await expect(input(page)).toHaveValue('message 11.')
   await expect(sendButton(page)).toBeDisabled()
   await input(page).press('Enter')
@@ -171,14 +185,43 @@ test('a link that is not a room ID gets the 404 page', async ({ page }) => {
   await expect(page).toHaveTitle('Page not found | OTC')
 })
 
-test('the screen closes by itself when the time runs out', async ({ page }) => {
+test('a room that ended while the person was away shows as closed', async ({ page }) => {
+  let joins = 0
+  await page.routeWebSocket('**/api/rooms/*', (socket) => {
+    // The first socket never hears about the end, like on a locked phone
+    if (++joins === 1) socket.connectToServer()
+    else void socket.close({ code: 4404, reason: 'Room ended' })
+  })
   await page.clock.install()
   await createRoom(page)
-  await expect(page.getByText(/^Closes in [45]:\d\d$/)).toBeVisible()
-  await page.clock.runFor('04:50')
-  await expect(page.getByText(/^Closes in 0:\d\d$/)).toBeVisible()
-  await page.clock.runFor('00:15')
+  await page.clock.fastForward('06:00')
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
+  expect(joins).toBe(2)
+})
+
+test('running out of time while offline does not show the room as closed', async ({ page }) => {
+  let offline = false
+  await page.routeWebSocket('**/api/rooms/*', (socket) => {
+    if (offline) void socket.close({ code: 1001 })
+    else socket.connectToServer()
+  })
+  await page.clock.install()
+  await createRoom(page)
+  await input(page).fill('before')
+  await input(page).press('Enter')
+  await expect(chat(page)).toHaveText('Youbefore')
+
+  offline = true
+  await page.clock.fastForward('06:00')
+  await expect(page.getByText('Connection lost. Reconnecting…')).toBeVisible()
+  await page.clock.runFor('00:30')
+  await expect(page.getByText('Connection lost. Reconnecting…')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeHidden()
+
+  offline = false
+  await page.clock.runFor('00:10')
+  await expect(sendButton(page)).toBeEnabled()
+  await expect(chat(page)).toHaveText('Youbefore')
 })
 
 test('a room that ends during the chat closes the screen and is not joined again', async ({
@@ -228,3 +271,17 @@ for (const width of [390, 1024, 1280]) {
     expect(thirdParty).toEqual([])
   })
 }
+
+test('a room that is still open stays open when the time shown has run out', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await expect(page.getByText('1 person')).toBeVisible()
+
+  // Like a phone that was locked and missed the messages that kept the room open
+  const rejoined = page.waitForEvent('websocket')
+  await page.clock.fastForward('06:00')
+  await rejoined
+  await expect(page.getByText(/Closes in (4:5|5:0)/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
+})

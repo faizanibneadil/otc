@@ -1,5 +1,6 @@
+import { useHydrated } from '@tanstack/react-router'
 import { Users } from 'lucide-react'
-import { type FormEvent, useRef } from 'react'
+import { type FormEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
 import { RoomStarter } from '@/components/landing/RoomStarter'
@@ -15,6 +16,8 @@ export function Room({ roomId }: { roomId: string }) {
   const room = useChatRoom(roomId)
   const { status, senderId, peopleCount, closesAt, draft, waitSeconds } = room
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const hydrated = useHydrated()
+  useScrollAnchor(scrollerRef, room.messages)
 
   if (status === 'ended') return <RoomClosed />
 
@@ -29,17 +32,24 @@ export function Room({ roomId }: { roomId: string }) {
     scrollerRef.current?.scrollTo({ top: 0 })
   }
 
-  let notice = ''
+  let notice: ReactNode = null
   if (status === 'connecting') notice = senderId ? 'Connection lost. Reconnecting…' : 'Connecting…'
-  else if (waitSeconds) notice = `You're sending too fast. Try again in ${waitSeconds} sec.`
-  else if (tooLong) notice = `Messages can have up to ${MAX_MESSAGE_LENGTH} characters.`
+  else if (waitSeconds) {
+    notice = (
+      <>
+        You&apos;re sending too fast.{' '}
+        {/* Hidden, or a screen reader would read every second out loud */}
+        <span aria-hidden="true">Try again in {waitSeconds} sec.</span>
+      </>
+    )
+  } else if (tooLong) notice = `Messages can have up to ${MAX_MESSAGE_LENGTH} characters.`
 
   return (
     <div className="flex h-dvh flex-col">
       <Header
         className="px-4 py-3 sm:px-6"
         nav={
-          <div className="flex items-center gap-3 text-sm sm:gap-5">
+          <div className="flex items-center gap-2 text-sm sm:gap-5">
             <h1 className="room-id font-medium">
               <span className="max-sm:sr-only">Room </span>
               <span className="select-all">{roomId}</span>
@@ -51,7 +61,7 @@ export function Room({ roomId }: { roomId: string }) {
                 <span className="max-sm:sr-only">{peopleCount === 1 ? 'person' : 'people'}</span>
               </span>
             )}
-            {closesAt !== undefined && <Countdown closesAt={closesAt} onClose={room.end} />}
+            {closesAt !== undefined && <Countdown closesAt={closesAt} onTimeUp={room.checkEnded} />}
             <CopyLinkButton />
           </div>
         }
@@ -84,7 +94,8 @@ export function Room({ roomId }: { roomId: string }) {
                 dir="auto"
                 autoComplete="off"
                 enterKeyHint="send"
-                maxLength={MAX_MESSAGE_LENGTH}
+                // Text typed before the JavaScript has loaded would be lost
+                readOnly={!hydrated}
                 value={draft}
                 onChange={(event) => room.setDraft(event.target.value)}
                 className="h-12 px-5 md:text-base"
@@ -108,6 +119,19 @@ export function Room({ roomId }: { roomId: string }) {
       </div>
     </div>
   )
+}
+
+/** Keeps older messages in place while new ones arrive, in browsers that do not do it themselves (Safari). */
+function useScrollAnchor(scrollerRef: RefObject<HTMLDivElement | null>, messages: unknown) {
+  const heightRef = useRef(0)
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller || CSS.supports('overflow-anchor', 'auto')) return
+    // scrollTop is 0 at the newest message and negative above it
+    if (scroller.scrollTop < 0) scroller.scrollTop -= scroller.scrollHeight - heightRef.current
+    heightRef.current = scroller.scrollHeight
+  }, [scrollerRef, messages])
 }
 
 function RoomClosed() {

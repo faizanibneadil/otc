@@ -3,6 +3,7 @@ import { exports } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
   type ChatMessage,
+  MAX_KEY_LENGTH,
   MAX_MESSAGE_LENGTH,
   ROOM_ENDED_CODE,
   type ServerEvent,
@@ -52,7 +53,12 @@ async function connect(roomId: string, secret: string = crypto.randomUUID()) {
     socket,
     welcomes: () => all('welcome'),
     texts: () => all('message').map(({ message }) => message.text),
+    ownTexts: () =>
+      all('message')
+        .filter(({ message }) => message.senderId === all('welcome')[0].senderId)
+        .map(({ message }) => message.text),
     lastMessage: () => all('message').at(-1)!,
+    refused: () => all('rate-limited'),
     people: () => all('people').at(-1)?.count,
     closeCode: () => closeCode,
     say: (text: string) => socket.send(JSON.stringify({ type: 'message', text })),
@@ -346,5 +352,153 @@ describe('deletion', () => {
     await expectEnded(ending)
     await say(sara, 'still busy')
     expect((await join(other)).welcome.messages).toHaveLength(2)
+  })
+})
+
+describe('message limits', () => {
+  /** Sends numbered messages all at once and waits until each is shown or refused. */
+  async function flood(person: Awaited<ReturnType<typeof join>>, count: number) {
+    const answered = () => person.ownTexts().length + person.refused().length
+    const before = answered()
+    for (let n = 1; n <= count; n++) person.say(`spam ${n}`)
+    await vi.waitFor(() => expect(answered()).toBe(before + count))
+  }
+
+  test('the 11th message in 10 seconds is refused, not saved and not shown', async () => {
+    const roomId = await createRoom()
+    const [spammer, sara] = [await join(roomId), await join(roomId)]
+    setMinute(1)
+    await flood(spammer, 10)
+    expect(spammer.refused()).toEqual([])
+
+    setMinute(2)
+    await flood(spammer, 12)
+    expect(spammer.refused().map(({ text }) => text)).toEqual(['spam 11', 'spam 12'])
+
+    // Others may still write, and never see the refused messages
+    await say(sara, 'hello')
+    expect(sara.texts()).toHaveLength(21)
+    expect(sara.texts()).not.toContain('spam 11')
+    expect(sara.refused()).toEqual([])
+    expect((await join(roomId)).welcome.messages).toHaveLength(21)
+  })
+
+  test('the sender is told how long to wait, and can write again after that', async () => {
+    const ali = await join(await createRoom())
+    await say(ali, 'first')
+    vi.setSystemTime(START + 4_000)
+    await flood(ali, 10)
+    // The first message is 10 seconds old in 6 seconds
+    expect(ali.refused()).toMatchObject([{ text: 'spam 10', retryAfter: 6_000 }])
+
+    vi.setSystemTime(START + 9_999)
+    await flood(ali, 1)
+    expect(ali.refused().at(-1)).toMatchObject({ retryAfter: 1 })
+
+    // Refused messages do not count, and only one place is free again
+    vi.setSystemTime(START + 10_000)
+    await say(ali, 'back')
+    await flood(ali, 1)
+    expect(ali.refused().at(-1)).toMatchObject({ retryAfter: 4_000 })
+  })
+
+  test('refused messages do not keep the room alive', async () => {
+    const roomId = await createRoom()
+    const ali = await join(roomId)
+    await flood(ali, 10)
+    vi.setSystemTime(START + 5_000)
+    await flood(ali, 1)
+    expect((await join(roomId)).welcome.expiresAt).toBe(START + 5 * MINUTE)
+  })
+
+  test('a refresh or a second tab does not reset the limit', async () => {
+    const roomId = await createRoom()
+    const before = await join(roomId, 'ali')
+    await flood(before, 10)
+
+    const secondTab = await join(roomId, 'ali')
+    await flood(secondTab, 1)
+    expect(secondTab.refused()).toHaveLength(1)
+
+    before.socket.close()
+    secondTab.socket.close()
+    const refreshed = await join(roomId, 'ali')
+    await flood(refreshed, 1)
+    expect(refreshed.refused()).toHaveLength(1)
+  })
+
+  test('the whole room can send 50 in 10 seconds, however many senders there are', async () => {
+    const roomId = await createRoom()
+    for (let n = 0; n < 5; n++) {
+      const sender = await join(roomId)
+      await flood(sender, 10)
+      expect(sender.refused()).toEqual([])
+    }
+    const newcomer = await join(roomId)
+    await flood(newcomer, 1)
+    expect(newcomer.refused()).toMatchObject([{ text: 'spam 1', retryAfter: 10_000 }])
+
+    // Another room is not affected
+    await say(await join(await createRoom()), 'quiet here')
+
+    vi.setSystemTime(START + 10_000)
+    await say(newcomer, 'my turn')
+  })
+})
+
+describe('room creation limit', () => {
+  // The limiter counts in real time and approximately, so these do not expect an exact number
+  const create = (ip: string) =>
+    exports.default.fetch(url(''), { method: 'POST', headers: { 'CF-Connecting-IP': ip } })
+
+  async function createUntilRefused(ip: string) {
+    for (let created = 0; created <= 20; created++) {
+      const response = await create(ip)
+      if (response.status !== 201) return { created, response }
+    }
+    throw new Error('Created 21 rooms without being refused')
+  }
+
+  test('one address is refused after about 10 rooms, others are not', async () => {
+    const { created, response } = await createUntilRefused('203.0.113.1')
+    expect(created).toBeGreaterThanOrEqual(10)
+    expect(response.status).toBe(429)
+    expect(response.headers.get('Retry-After')).toBe('60')
+    expect((await create('203.0.113.2')).status).toBe(201)
+  })
+
+  test('changing address inside one IPv6 network does not help', async () => {
+    await createUntilRefused('2001:db8:1:2:aaaa::1')
+    expect((await create('2001:db8:1:2:bbbb::2')).status).toBe(429)
+    expect((await create('2001:db8:1:3:aaaa::1')).status).toBe(201)
+  })
+
+  test('nor when the address is written in its short form', async () => {
+    // Both are in 2001:db8:0:0::/64
+    await createUntilRefused('2001:db8::a:b:c:1')
+    expect((await create('2001:db8::d:e:f:2')).status).toBe(429)
+  })
+})
+
+describe('private key length', () => {
+  const connectWith = async (key: string) =>
+    exports.default.fetch(url(`/${await createRoom()}?_pk=${encodeURIComponent(key)}`), {
+      headers: { Upgrade: 'websocket' },
+    })
+
+  test('the longest allowed key connects', async () => {
+    await join(await createRoom(), 'k'.repeat(MAX_KEY_LENGTH))
+  })
+
+  test('a longer key gets a 400 without a stack trace', async () => {
+    const response = await connectWith('k'.repeat(MAX_KEY_LENGTH + 1))
+    expect(response.status).toBe(400)
+    expect(await response.text()).toBe('_pk is too long')
+  })
+
+  // The platform counts bytes, and one of these letters is two
+  test('a key that is only too long in bytes gets the same 400', async () => {
+    const response = await connectWith('é'.repeat(MAX_KEY_LENGTH))
+    expect(response.status).toBe(400)
   })
 })

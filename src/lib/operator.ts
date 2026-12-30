@@ -1,6 +1,6 @@
-/** Who runs OTC, as named in the Terms and the Privacy Policy. Only the site owner can fill these in. */
+/** Who runs OTC, as named in the Terms and the Privacy Policy. */
 export const operator = {
   name: 'DevSlix',
-  country: '[COUNTRY]',
+  country: 'Pakistan',
   email: 'help@devslix.com',
 }

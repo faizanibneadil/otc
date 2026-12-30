@@ -26,9 +26,10 @@ export type ServerEvent =
   | { type: 'message'; message: ChatMessage; expiresAt: number }
   | { type: 'people'; count: number }
   /**
-   * Only to the sender: the message was not saved or shown to anyone, because the sender or the
-   * whole room is sending too fast. `text` is that message, to put back in the input.
-   * `retryAfter` is how many milliseconds to wait, so a wrong clock in the browser does not matter.
+   * Only to the sender: the message was not saved or shown to anyone, because the sender, their
+   * internet connection or the whole room is sending too fast. `text` is that message, to put back
+   * in the input. `retryAfter` is how many milliseconds to wait, so a wrong clock in the browser
+   * does not matter.
    */
   | { type: 'rate-limited'; text: string; retryAfter: number }
 

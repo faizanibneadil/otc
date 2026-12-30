@@ -82,6 +82,11 @@ function PrivacyPage() {
           same way.
         </p>
         <p>
+          Your browser also keeps a small OTC script that shows a &ldquo;You&rsquo;re offline&rdquo;
+          page when there is no internet. It works the same if you install OTC as an app. It stores
+          no messages and nothing about you, and is removed when you clear the site&rsquo;s data.
+        </p>
+        <p>
           OTC itself sets no cookies and uses no analytics. Cloudflare may set a cookie that is
           strictly necessary for security, for example to tell people from bots. See{' '}
           <a href="https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/">

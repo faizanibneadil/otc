@@ -2,6 +2,7 @@ import { createFileRoute, useHydrated } from '@tanstack/react-router'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
 import { Footer } from '@/components/landing/Footer'
+import { InstallBubble } from '@/components/landing/InstallBubble'
 import { RoomStarter } from '@/components/landing/RoomStarter'
 import { useCreateRoom } from '@/components/landing/useCreateRoom'
 import { Button } from '@/components/ui/button'
@@ -62,6 +63,7 @@ function HomePage() {
       </div>
       <AdSlot />
       <Footer />
+      <InstallBubble />
     </>
   )
 }

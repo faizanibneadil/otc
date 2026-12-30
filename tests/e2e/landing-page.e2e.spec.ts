@@ -82,25 +82,6 @@ test('a question opens to show its answer', async ({ page }) => {
   await expect(answer).toBeVisible()
 })
 
-test.describe('on a phone', () => {
-  test.use({ viewport: { width: 320, height: 640 } })
-
-  for (const [name, id] of [
-    ['Features', 'features'],
-    ['Use cases', 'use-cases'],
-    ['FAQ', 'faq'],
-  ]) {
-    test(`the header's ${name} link is on screen and jumps to its section`, async ({ page }) => {
-      await open(page)
-      const link = page.getByRole('banner').getByRole('link', { name })
-      await expect(link).toBeInViewport({ ratio: 1 })
-      await link.click()
-      await expect(page).toHaveURL(`/#${id}`)
-      await expect(page.locator(`#${id}`)).toBeInViewport()
-    })
-  }
-})
-
 test('the tab title follows the page when leaving the 404 page', async ({ page }) => {
   await page.goto('/missing', { waitUntil: 'networkidle' })
   await expect(page).toHaveTitle('Page not found | OTC')

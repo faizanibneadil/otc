@@ -57,7 +57,7 @@ function HomePage() {
           />
           {/* Keeps its height while empty, so nothing moves when the button appears. Uses the header's
               bottom padding, or a phone on its side would not fit it all on one screen. */}
-          <div className="-mt-4 flex min-h-15 items-end justify-center px-4 pb-3 [@media(min-height:40rem)]:pb-6">
+          <div className="-mt-4 flex min-h-15 items-end [@media(max-height:24rem)]:hidden justify-center px-4 pb-3 [@media(min-height:40rem)]:pb-6">
             <InstallBubble />
           </div>
         </div>

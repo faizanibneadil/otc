@@ -51,10 +51,9 @@ test.describe('app shell', () => {
     expect(icon.headers()['content-type']).toContain('image/svg+xml')
   })
 
-  test('the homepage starts with the hero, and main and footer are separate landmarks', async ({ page }) => {
+  test('header, main and footer are separate landmarks', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('banner')).toHaveCount(0)
-    await expect(page.getByRole('main').getByText('OTC', { exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('banner').getByRole('link', { name: 'OTC by DevSlix' })).toBeVisible()
     await expect(page.getByRole('main')).toHaveCount(1)
     await expect(page.getByRole('contentinfo')).toBeVisible()
   })

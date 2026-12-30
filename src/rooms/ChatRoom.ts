@@ -1,4 +1,6 @@
-import { type Connection, Server, type WSMessage } from 'partyserver'
+import { env } from 'cloudflare:workers'
+import { type Connection, type ConnectionContext, Server, type WSMessage } from 'partyserver'
+import { isWithinLimit, networkOf } from '@/rooms/network.server'
 import {
   type ChatMessage,
   parseClientEvent,
@@ -13,13 +15,15 @@ const MAX_LIFETIME = 60 * MINUTE
 // shortcut: people who join see only the latest messages, add paging if rooms get busier than this
 const HISTORY_LIMIT = 500
 
-// Messages allowed in any 10 seconds. The room limit stops someone who keeps reconnecting as a new sender.
+// Messages allowed in this room in any 10 seconds. A network is one IP address: it gets half of the
+// room, so someone posing as many senders cannot keep the others from writing.
 const RATE_PERIOD = 10_000
 const SENDER_LIMIT = 10
-const ROOM_LIMIT = 50
+const NETWORK_LIMIT = 50
+const ROOM_LIMIT = 100
 
-type RoomLife = { createdAt: number; expiresAt: number }
-type Participant = { senderId: string }
+type Participant = { senderId: string; network?: string }
+type Send = Participant & { sentAt: number }
 
 /**
  * One chat room. It exists from `create()` until its alarm fires, which deletes everything:
@@ -32,7 +36,7 @@ export class ChatRoom extends Server {
    * Messages of the last 10 seconds. Memory is enough: a room only hibernates after 10 quiet
    * seconds, and by then the list would be empty anyway.
    */
-  private recentSends: { senderId: string; sentAt: number }[] = []
+  private recentSends: Send[] = []
 
   /** Called by the Worker, once per room, before anyone joins. */
   async create() {
@@ -44,54 +48,53 @@ export class ChatRoom extends Server {
         sentAt INTEGER NOT NULL
       )
     `)
-    const now = Date.now()
-    await this.keepAlive(now, now)
+    const createdAt = Date.now()
+    this.ctx.storage.kv.put('createdAt', createdAt)
+    await this.ctx.storage.setAlarm(createdAt + IDLE_LIMIT)
   }
 
   async fetch(request: Request) {
-    return this.life ? super.fetch(request) : roomEndedResponse()
+    return this.expiresAt ? super.fetch(request) : roomEndedResponse()
   }
 
   async onStart() {
     // A socket can report its close after the room is deleted. That restarts the room, and
     // PartyServer stores the room name again just before this runs.
-    if (!this.life) await this.ctx.storage.deleteAll()
+    if (!this.expiresAt) await this.ctx.storage.deleteAll()
   }
 
-  async onConnect(connection: Connection<Participant>) {
+  async onConnect(connection: Connection<Participant>, { request }: ConnectionContext) {
     const senderId = await publicId(connection.id)
 
-    const { life } = this
-    if (!life) return endConnection(connection)
+    const { expiresAt } = this
+    if (!expiresAt) return endConnection(connection)
 
-    connection.setState({ senderId })
+    connection.setState({ senderId, network: networkOf(request) })
     send(connection, {
       type: 'welcome',
       senderId,
       messages: this.recentMessages(),
-      expiresAt: life.expiresAt,
+      expiresAt,
       now: Date.now(),
     })
     this.announcePeopleCount()
   }
 
   async onMessage(connection: Connection<Participant>, data: WSMessage) {
-    const { life } = this
-    if (!life || !connection.state) return endConnection(connection)
+    if (!connection.state) return endConnection(connection)
 
     const event = parseClientEvent(data)
     if (!event) return
 
     const { senderId } = connection.state
-    const retryAfter = this.rateLimitWait(senderId)
+    const retryAfter = await this.takeSendSlot(connection.state)
     if (retryAfter > 0) {
       return send(connection, { type: 'rate-limited', text: event.text, retryAfter })
     }
+    if (!this.expiresAt) return endConnection(connection)
 
     const message = this.saveMessage(senderId, event.text)
-    this.recentSends.push({ senderId, sentAt: message.sentAt })
-    const expiresAt = await this.keepAlive(life.createdAt, message.sentAt)
-    this.announce({ type: 'message', message, expiresAt })
+    this.announce({ type: 'message', message, expiresAt: this.expiresAt })
   }
 
   onClose() {
@@ -105,39 +108,47 @@ export class ChatRoom extends Server {
   }
 
   async onAlarm() {
-    const { life } = this
-    // A message can arrive just as the alarm fires and extend the room
-    if (life && life.expiresAt > Date.now()) {
-      return this.ctx.storage.setAlarm(life.expiresAt)
-    }
+    const { expiresAt } = this
+    // Messages extend the room without moving the alarm, which saves a database write for each one
+    if (expiresAt && expiresAt > Date.now()) return this.ctx.storage.setAlarm(expiresAt)
 
     await this.ctx.storage.deleteAll()
     for (const connection of this.getConnections()) endConnection(connection)
   }
 
   /** Undefined when the room was never created or has ended. */
-  private get life() {
-    return this.ctx.storage.kv.get<RoomLife>('life')
+  private get expiresAt() {
+    const createdAt = this.ctx.storage.kv.get<number>('createdAt')
+    if (!createdAt) return undefined
+
+    const [lastMessage] = this.ctx.storage.sql.exec<{ sentAt: number }>(
+      'SELECT sentAt FROM messages ORDER BY id DESC LIMIT 1',
+    )
+    const lastActivityAt = lastMessage?.sentAt ?? createdAt
+    return Math.min(lastActivityAt + IDLE_LIMIT, createdAt + MAX_LIFETIME)
   }
 
-  private async keepAlive(createdAt: number, lastActivityAt: number) {
-    const expiresAt = Math.min(lastActivityAt + IDLE_LIMIT, createdAt + MAX_LIFETIME)
-    this.ctx.storage.kv.put<RoomLife>('life', { createdAt, expiresAt })
-    await this.ctx.storage.setAlarm(expiresAt)
-    return expiresAt
-  }
-
-  /** Milliseconds until this sender may send again, 0 when they may send now. */
-  private rateLimitWait(senderId: string) {
+  /** Counts one message towards the limits. Returns 0, or the milliseconds to wait if it is refused. */
+  private async takeSendSlot({ senderId, network }: Participant) {
     const now = Date.now()
     this.recentSends = this.recentSends.filter(({ sentAt }) => sentAt > now - RATE_PERIOD)
-    const ownSends = this.recentSends.filter((sent) => sent.senderId === senderId)
+    const bySender = this.recentSends.filter((sent) => sent.senderId === senderId)
+    const byNetwork = this.recentSends.filter((sent) => network && sent.network === network)
+    const wait = Math.max(
+      waitFor(bySender, SENDER_LIMIT, now),
+      waitFor(byNetwork, NETWORK_LIMIT, now),
+      waitFor(this.recentSends, ROOM_LIMIT, now),
+    )
+    if (wait > 0) return wait
 
-    // A full limit frees up when its oldest message is 10 seconds old
-    const oldestOwn = ownSends.at(-SENDER_LIMIT)
-    const oldestInRoom = this.recentSends.at(-ROOM_LIMIT)
-    const blockedUntil = Math.max(oldestOwn?.sentAt ?? 0, oldestInRoom?.sentAt ?? 0) + RATE_PERIOD
-    return Math.max(0, blockedUntil - now)
+    // Counted before the check below finishes, so messages sent all at once cannot slip through
+    const sending = { senderId, network, sentAt: now }
+    this.recentSends.push(sending)
+    // The same network can be busy in other rooms too
+    if (await isWithinLimit(env.MESSAGE_LIMIT, network)) return 0
+
+    this.recentSends = this.recentSends.filter((sent) => sent !== sending)
+    return RATE_PERIOD
   }
 
   private saveMessage(senderId: string, text: string) {
@@ -165,6 +176,12 @@ export class ChatRoom extends Server {
   private announce(event: ServerEvent) {
     this.broadcast(JSON.stringify(event))
   }
+}
+
+/** Milliseconds until one more message fits: a full limit frees up when its oldest one is 10 seconds old. */
+function waitFor(sends: Send[], limit: number, now: number) {
+  const oldest = sends.at(-limit)
+  return oldest ? oldest.sentAt + RATE_PERIOD - now : 0
 }
 
 function send(connection: Connection, event: ServerEvent) {

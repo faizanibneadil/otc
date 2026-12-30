@@ -81,7 +81,7 @@ test.describe('app shell', () => {
     })
   }
 
-  for (const width of [320, 390, 768, 1280]) {
+  for (const width of [320, 390, 768, 1024, 1280, 1920]) {
     test(`no sideways scroll at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       for (const path of ['/', '/missing']) {

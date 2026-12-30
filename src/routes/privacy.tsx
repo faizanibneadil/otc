@@ -55,9 +55,9 @@ function PrivacyPage() {
         <ul>
           <li>
             <strong>IP address, for limits.</strong> We use it to limit how many rooms can be
-            created and how much can be sent from one connection, so that nobody can flood the
-            service. A room may keep the address of the people in it while they are connected. It is
-            not shown to others in the room.
+            created, how often rooms can be joined and how much can be sent from one connection, so
+            that nobody can flood the service. A room keeps the address of the people in it while
+            they are connected and for a short time after. It is not shown to others in the room.
           </li>
           <li>
             <strong>Server logs.</strong> When our server handles a request, for example when you
@@ -74,7 +74,12 @@ function PrivacyPage() {
           When you open a room, OTC saves one random key for it in your browser&rsquo;s session
           storage. It lets the room recognise your own messages after you refresh the page. It is
           needed for the chat to work, is different for every room, and is removed by your browser
-          when you close the tab.
+          when you close the tab.{' '}
+        </p>{' '}
+        <p>
+          Session storage also holds how far you have scrolled on the pages you visited, so that
+          going back returns you to the same place. This stays in your browser and is removed in the
+          same way.
         </p>
         <p>
           OTC itself sets no cookies and uses no analytics. Cloudflare may set a cookie that is

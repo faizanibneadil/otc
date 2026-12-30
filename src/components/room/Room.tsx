@@ -60,7 +60,7 @@ export function Room({ roomId }: { roomId: string }) {
   else {
     notice = (
       <>
-        You are <span className="font-medium text-foreground">{name}</span>
+        You are <span className="font-medium">{name}</span>
       </>
     )
   }
@@ -69,7 +69,7 @@ export function Room({ roomId }: { roomId: string }) {
     <div className="flex h-dvh flex-col">
       <Header
         compact
-        className="px-4 py-3 sm:px-6"
+        className="border-transparent bg-primary px-4 py-3 text-primary-foreground sm:px-6"
         nav={
           <div className="flex items-center gap-2 text-sm sm:gap-5">
             <h1 className="room-id font-medium">
@@ -77,7 +77,7 @@ export function Room({ roomId }: { roomId: string }) {
               <span className="select-all">{roomId}</span>
             </h1>
             {peopleCount !== undefined && (
-              <span className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
+              <span className="flex items-center gap-1.5 tabular-nums">
                 <Users aria-hidden="true" className="size-4" />
                 {peopleCount}{' '}
                 <span className="max-sm:sr-only">{peopleCount === 1 ? 'person' : 'people'}</span>
@@ -105,8 +105,8 @@ export function Room({ roomId }: { roomId: string }) {
             {senderId && <MessageList messages={room.messages} ownId={senderId} />}
           </div>
 
-          <form onSubmit={send} className="bg-background px-4 pt-3 pb-4 sm:px-6 lg:rounded-t-3xl">
-            <p role="status" className="px-5 text-sm text-muted-foreground not-empty:pb-2">
+          <form onSubmit={send} className="px-4 pt-3 pb-4 sm:px-6">
+            <p role="status" className="px-5 text-sm not-empty:pb-2">
               {notice}
             </p>
             <div className="flex gap-2">
@@ -122,7 +122,7 @@ export function Room({ roomId }: { roomId: string }) {
                 readOnly={!hydrated}
                 value={draft}
                 onChange={(event) => room.setDraft(event.target.value)}
-                className="h-12 px-5 md:text-base"
+                className="h-12 bg-card px-5 md:text-base"
               />
               <Button
                 type="submit"
@@ -137,7 +137,7 @@ export function Room({ roomId }: { roomId: string }) {
                 Send
               </Button>
             </div>
-            <LegalNote className="pt-2 text-muted-foreground" />
+            <LegalNote className="pt-2" />
           </form>
         </main>
         <AdSlot className="mx-0 w-[192px] shrink-0 p-4 max-lg:hidden xl:w-[332px]" />

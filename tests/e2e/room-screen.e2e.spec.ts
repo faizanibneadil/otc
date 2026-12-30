@@ -48,6 +48,36 @@ const behind = (locator: Locator) =>
     return 'nothing'
   })
 
+/** The lowest contrast between a text in this element and the solid colour behind that text. */
+const lowestContrast = (locator: Locator) =>
+  locator.evaluate((root) => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    const luminance = (color: string) => {
+      context.fillStyle = color
+      context.fillRect(0, 0, 1, 1)
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((byte) => {
+        const value = byte / 255
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    const contrasts: number[] = []
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      if (!texts.currentNode.nodeValue?.trim()) continue
+      const element = texts.currentNode.parentElement!
+      let solid = element
+      while (/^rgba|\//.test(getComputedStyle(solid).backgroundColor)) solid = solid.parentElement!
+      const [dark, light] = [
+        luminance(getComputedStyle(element).color),
+        luminance(getComputedStyle(solid).backgroundColor),
+      ].sort((a, b) => a - b)
+      contrasts.push((light + 0.05) / (dark + 0.05))
+    }
+    return Math.min(...contrasts)
+  })
+
 test('two people chat in a room, and own messages stay own after a refresh', async ({
   page,
   browser,
@@ -133,17 +163,24 @@ for (const [arrival, arrive] of [
   })
 }
 
-test('the doodles are behind the messages, not behind text or the message box', async ({
-  page,
-}) => {
+test('the doodles are behind the messages and around the message box', async ({ page }) => {
   await createRoom(page)
   expect(await behind(chat(page))).toBe('doodles')
   expect(await behind(page.getByText('No messages yet.'))).toBe('plain')
   await input(page).fill('hello')
   await input(page).press('Enter')
   expect(await behind(page.getByText('hello', { exact: true }))).toBe('plain')
-  // The line above the message box, because the box has a colour of its own
-  expect(await behind(page.getByRole('status'))).toBe('plain')
+  expect(await behind(page.getByRole('status'))).toBe('doodles')
+  expect(await behind(input(page))).toBe('plain')
+})
+
+test('the header has the colour of the Send button, and its text is readable', async ({ page }) => {
+  await createRoom(page)
+  const header = page.getByRole('banner')
+  const red = await sendButton(page).evaluate((button) => getComputedStyle(button).backgroundColor)
+  await expect(header).toHaveCSS('background-color', red)
+  // Room ID, people count, countdown and Copy link. 4.5 is the WCAG AA minimum.
+  expect(await lowestContrast(header)).toBeGreaterThanOrEqual(4.5)
 })
 
 test('everyone has their own name, and the others see that same name', async ({
@@ -286,6 +323,7 @@ test('an unknown room is closed, and a new one can be started there', async ({ p
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
   await expect(input(page)).toBeHidden()
   expect(await behind(page.getByRole('main'))).toBe('plain')
+  expect(await lowestContrast(page.locator('body'))).toBeGreaterThanOrEqual(4.5)
   await page.getByRole('button', { name: 'Create a new room' }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   await expect(page).not.toHaveURL('/room/0000000000')

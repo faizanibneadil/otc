@@ -2,6 +2,9 @@
 
 export const MAX_MESSAGE_LENGTH = 2000
 
+/** Longest `_pk` a browser may connect with. PartyServer cannot take a longer one. */
+export const MAX_KEY_LENGTH = 256
+
 /** WebSocket close code: the room has expired or never existed, so reconnecting is pointless. */
 export const ROOM_ENDED_CODE = 4404
 
@@ -21,6 +24,12 @@ export type ServerEvent =
   | { type: 'welcome'; senderId: string; messages: ChatMessage[]; expiresAt: number }
   | { type: 'message'; message: ChatMessage; expiresAt: number }
   | { type: 'people'; count: number }
+  /**
+   * Only to the sender: the message was not saved or shown to anyone, because the sender or the
+   * whole room is sending too fast. `text` is that message, to put back in the input.
+   * `retryAfter` is how many milliseconds to wait, so a wrong clock in the browser does not matter.
+   */
+  | { type: 'rate-limited'; text: string; retryAfter: number }
 
 /** Returns null for anything that is not a valid event, because clients can send any data. */
 export function parseClientEvent(data: unknown): ClientEvent | null {

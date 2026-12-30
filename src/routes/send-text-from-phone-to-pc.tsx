@@ -57,8 +57,9 @@ function SendTextFromPhoneToPcPage() {
         <p>
           Anyone who has the room ID can read the room, and messages are not end-to-end encrypted.
           For passwords, use a password manager that runs on both devices. On a shared or public
-          computer, close the tab when you have copied your text. The room deletes its messages
-          after five minutes without a new one.
+          computer, use a private window, or delete the page from the browser history when you are
+          done. Closing the tab is not enough, because the link in the history opens the room again
+          until it closes, five minutes after the last message.
         </p>
       </LegalSection>
       <LegalSection title="If you do this every day">

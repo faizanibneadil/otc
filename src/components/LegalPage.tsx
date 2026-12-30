@@ -10,7 +10,7 @@ export function LegalPage({ title, updated, intro, children }: LegalPageProps) {
       <div className="bg-primary text-primary-foreground">
         <Header className="border-transparent" />
       </div>
-      <main>
+      <main className="wrap-break-word">
         <div className="bg-primary text-primary-foreground">
           <div className="mx-auto max-w-3xl px-6 pt-10 pb-14 md:pt-14 md:pb-20">
             <h1 className="font-heading text-5xl font-extrabold tracking-tight text-balance md:text-7xl">

@@ -8,7 +8,7 @@ export const Route = createFileRoute('/anonymous-chat-room')({
       {
         name: 'description',
         content:
-          'Open a private, anonymous chat room for people you invite. No registration, name or email. See what others in the room and the site can see about you.',
+          'Open an anonymous chat room for the people you invite. No registration, name or email. See what others in the room and the site can see about you.',
       },
     ],
   }),

@@ -35,8 +35,8 @@ function ChatWithoutPhoneNumberPage() {
             closes after five minutes without a message.
           </li>
           <li>
-            Press Copy link in the room, and paste the link where you already talk, such as the
-            messages of the website with the ad.
+            Press Copy link at the top of the room (a chain icon on small phones), and paste the
+            link where you already talk, such as the messages of the website with the ad.
           </li>
           <li>Agree on the price, the place and the time.</li>
           <li>

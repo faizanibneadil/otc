@@ -24,7 +24,8 @@ function GroupChatWithoutAppPage() {
       <LegalSection title="How to start the group">
         <ol className="flex list-decimal flex-col gap-2 pl-5">
           <li>
-            <Link to="/">Create a room</Link> and press Copy link.
+            <Link to="/">Create a room</Link> and press Copy link at the top (a chain icon on small
+            phones).
           </li>
           <li>
             Send the link to everyone, by any app, email or text message. It does not matter if they

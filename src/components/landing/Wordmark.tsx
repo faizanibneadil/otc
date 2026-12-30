@@ -1,7 +1,7 @@
 /** "OTC" at poster size. The tail turns the O into the speech bubble of the favicon. */
 export function Wordmark() {
   return (
-    <p className="relative mb-3 font-heading text-[clamp(10rem,27vw,21rem)] leading-[0.8] font-extrabold">
+    <p className="relative mb-3 font-heading text-[clamp(min(10rem,50vw),27vw,21rem)] leading-[0.8] font-extrabold">
       OTC
       <svg
         aria-hidden="true"

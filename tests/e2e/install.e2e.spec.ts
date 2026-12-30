@@ -1,7 +1,16 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 const installButton = (page: Page) => page.getByRole('button', { name: 'Install', exact: true })
 const open = (page: Page) => page.goto('/', { waitUntil: 'networkidle' })
+
+// One IP address may create only 10 rooms a minute, so every test gets its own
+test.use({
+  // oxlint-disable-next-line no-empty-pattern -- Playwright needs the braces
+  extraHTTPHeaders: async ({}, use) => {
+    const byte = () => Math.floor(Math.random() * 256)
+    await use({ 'CF-Connecting-IP': `10.${byte()}.${byte()}.${byte()}` })
+  },
+})
 
 test.beforeEach(async ({ page }) => {
   // The browser may send its own event at any moment, so only the ones from these tests count
@@ -91,50 +100,113 @@ test.describe('in a browser that can install apps', () => {
     await expect(installButton(page)).toHaveCount(0)
   })
 
-  test('only the landing page has the button', async ({ page, request }) => {
+  test('a room has the button too, and going home keeps the offer', async ({ page, request }) => {
     await page.goto(`/room/${await newRoom(request)}`)
     await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
-    await offerInstall(page)
     await expect(installButton(page)).toHaveCount(0)
+    await offerInstall(page)
+    await installButton(page).click()
+    await expect.poll(() => prompts(page)).toBe(1)
 
-    // the offer is kept for when the person goes home
     await page.getByRole('banner').getByRole('link', { name: 'OTC' }).click()
+    await expect(page.getByRole('button', { name: 'Create a new room' })).toBeEnabled()
     await expect(installButton(page)).toBeVisible()
   })
 })
 
+const top = async (locator: Locator) => (await locator.boundingBox())!.y
+const bottom = async (locator: Locator) => {
+  const { y, height } = (await locator.boundingBox())!
+  return y + height
+}
+
 for (const [width, height] of [
   [320, 568],
   [390, 664],
+  // too low for one screen, so here only the kept space stops the page from moving
+  [667, 375],
   [844, 390],
   [1366, 625],
 ] as const) {
-  test(`the button covers nothing people need at ${width}x${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height })
-    await open(page)
-    await offerInstall(page)
-    await expect(installButton(page)).toBeInViewport({ ratio: 1 })
-    // trial clicks fail when something else would get the click
-    await page.getByRole('button', { name: 'Create a new room' }).click({ trial: true })
-    await page.getByRole('button', { name: 'Join room' }).click({ trial: true })
-    await page.getByLabel('Room ID').click({ trial: true })
-    expect(await page.evaluate(() => scrollY)).toBe(0)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  test.describe(`at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } })
 
-    const bubble = page.getByRole('complementary', { name: 'Install OTC' }).locator('> div')
-    for (const link of await page.getByRole('contentinfo').getByRole('link').all()) {
-      await link.focus()
-      const [linkBox, bubbleBox] = [(await link.boundingBox())!, (await bubble.boundingBox())!]
-      const apart =
-        linkBox.y + linkBox.height <= bubbleBox.y || linkBox.x + linkBox.width <= bubbleBox.x
-      expect(apart, `focused ${await link.textContent()}`).toBe(true)
-    }
+    test('nothing on the landing page moves when the button appears', async ({ page }) => {
+      await open(page)
+      const title = page.getByRole('heading', { level: 1 })
+      const others = [
+        page.getByRole('banner').getByRole('button', { name: 'Create room' }),
+        title,
+        page.getByRole('button', { name: 'Create a new room' }),
+        page.getByLabel('Room ID'),
+        page.getByRole('button', { name: 'Join room' }),
+        page.getByRole('contentinfo'),
+      ]
+      const boxes = () => Promise.all(others.map((other) => other.boundingBox()))
+      const before = await boxes()
+      await offerInstall(page)
+      await expect(installButton(page)).toBeInViewport({ ratio: 1 })
+      expect(await boxes()).toEqual(before)
 
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    const footer = (await page.getByRole('contentinfo').boundingBox())!
-    expect((await bubble.boundingBox())!.y).toBeGreaterThanOrEqual(footer.y + footer.height)
+      const bubble = page.getByRole('complementary', { name: 'Install OTC' })
+      expect(await top(bubble)).toBeGreaterThanOrEqual(await bottom(others[0]))
+      expect(await bottom(bubble)).toBeLessThanOrEqual(await top(title))
+      expect(await page.evaluate(() => scrollY)).toBe(0)
+      // trial clicks fail when something else would get the click
+      for (const control of [others[0], others[2], others[3], others[4], installButton(page)]) {
+        await control.click({ trial: true })
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    })
+
+    test('the button leaves a room usable', async ({ page, request }) => {
+      await page.goto(`/room/${await newRoom(request)}`)
+      const message = page.getByLabel('Message', { exact: true })
+      await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
+      for (let count = 1; count <= 8; count++) {
+        await message.fill(`message ${count}`)
+        await message.press('Enter')
+        await expect(page.getByRole('log')).toContainText(`message ${count}`)
+      }
+      await offerInstall(page)
+
+      const bubble = page.getByRole('complementary', { name: 'Install OTC' })
+      if (height <= 480) {
+        await expect(bubble).toBeHidden()
+      } else {
+        await expect(installButton(page)).toBeInViewport({ ratio: 1 })
+        expect(await top(bubble)).toBeGreaterThanOrEqual(await bottom(page.getByRole('banner')))
+        const messages = page.getByRole('region', { name: 'Messages' })
+        expect(await bottom(bubble)).toBeLessThanOrEqual(await top(messages))
+      }
+      // a phone's keyboard would close if the message box lost focus
+      await expect(message).toBeFocused()
+      await expect(page.getByText('message 8', { exact: true })).toBeInViewport({ ratio: 1 })
+      await message.click({ trial: true })
+      await page.getByRole('button', { name: 'Send' }).click({ trial: true })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height)
+    })
   })
 }
+
+test('in a room, the button makes way for a phone keyboard and comes back', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.goto(`/room/${await newRoom(request)}`)
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
+  await offerInstall(page)
+  for (const [height, visible] of [
+    [481, true],
+    [480, false],
+    [664, true],
+  ] as const) {
+    await page.setViewportSize({ width: 390, height })
+    await expect(installButton(page)).toBeVisible({ visible })
+  }
+})
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
@@ -161,6 +233,16 @@ test.describe('on an iPhone', () => {
       await expect(installButton(page)).toBeFocused()
     }
     await expect(page).toHaveURL('/')
+  })
+
+  test('Install explains it in a room too', async ({ page, request }) => {
+    await page.goto(`/room/${await newRoom(request)}`)
+    await installButton(page).click()
+    const steps = page.getByRole('dialog', { name: 'Add OTC to your Home Screen' })
+    await expect(steps).toBeInViewport({ ratio: 1 })
+    await steps.getByRole('button', { name: 'Got it' }).click()
+    await expect(steps).toBeHidden()
+    await expect(installButton(page)).toBeFocused()
   })
 
   test('steps that do not fit on the screen open at their start', async ({ page }) => {

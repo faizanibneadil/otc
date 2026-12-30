@@ -1,6 +1,13 @@
 import { Link, useHydrated } from '@tanstack/react-router'
 import { Users } from 'lucide-react'
-import { type FormEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
 import { RoomStarter } from '@/components/landing/RoomStarter'

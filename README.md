@@ -30,3 +30,5 @@ Cloudflare Workers Builds deploys every push to `main` to https://otc.devslix.co
 - Build command: `npx cf build`
 - Deploy command: `npx cf deploy --prebuilt`
 - Preview command: `npx cf previews deploy`
+
+Every other branch gets a preview at its own `workers.dev` address, which Cloudflare posts as a comment on the pull request. Preview addresses are public. Each preview has its own rooms, separate from the live site and from other previews. The rate limits in `cloudflare.config.ts` are shared with the live site.

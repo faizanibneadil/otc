@@ -21,3 +21,11 @@ pnpm test:e2e   # needs a Playwright Chromium
 - `POST /api/rooms` creates a room and returns `{ "roomId": "..." }`.
 - `GET /api/rooms/:roomId` is the room's WebSocket. Events are JSON, typed in `src/rooms/protocol.ts`. Pass a random private `?_pk=` to keep the same `senderId` after a refresh.
 - A room deletes itself 5 minutes after its last message (or its creation), and always 1 hour after creation. Sockets then close with code `4404`, which is also what an unknown room ID gets.
+
+## Deploy
+
+Cloudflare Workers Builds deploys every push to `main` to https://otc.devslix.com. Its settings live in the Cloudflare dashboard, not in this repo:
+
+- Build command: `npx cf build`
+- Deploy command: `npx cf deploy --prebuilt`
+- Preview command: `npx cf previews deploy`

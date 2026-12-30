@@ -10,7 +10,7 @@ export const Route = createFileRoute('/api/rooms/$roomId')({
           return new Response('Expected a WebSocket', { status: 426 })
         }
         const key = new URL(request.url).searchParams.get('_pk')
-        if (key && key.length > MAX_KEY_LENGTH) {
+        if (key && new TextEncoder().encode(key).length > MAX_KEY_LENGTH) {
           return new Response('_pk is too long', { status: 400 })
         }
         return getRoom(params.roomId).fetch(request)

@@ -17,9 +17,16 @@ export async function mayCreateRoom(request: Request) {
   if (!ip) return true
 
   // One IPv6 user owns a whole /64 range, so count the range instead of the single address
-  const key = ip.includes(':') ? ip.split(':', 4).join(':') : ip
+  const key = ip.includes(':') ? ipv6Range(ip) : ip
   const { success } = await env.ROOM_CREATION_LIMIT.limit({ key })
   return success
+}
+
+/** The first 4 of the 8 groups. `::` stands for the groups of zeros that were left out. */
+function ipv6Range(ip: string) {
+  const [start, end = []] = ip.split('::').map((part) => part.split(':'))
+  const zeros = Array<string>(8 - start.length - end.length).fill('0')
+  return [...start, ...zeros, ...end].slice(0, 4).join(':')
 }
 
 export function getRoom(roomId: string) {

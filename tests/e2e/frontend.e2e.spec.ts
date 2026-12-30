@@ -1,20 +1,18 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
-test.describe('Frontend', () => {
-  let page: Page
+test('homepage renders', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle('OTC — One Time Chat')
+  await expect(page.locator('h1')).toHaveText('Start a chat that disappears')
+})
 
-  test.beforeAll(async ({ browser }, testInfo) => {
-    const context = await browser.newContext()
-    page = await context.newPage()
-  })
+test('deep links serve the app', async ({ page }) => {
+  await page.goto('/chat/some-room')
+  await expect(page.locator('h1')).toBeVisible()
+})
 
-  test('can go on homepage', async ({ page }) => {
-    await page.goto('http://localhost:3000')
-
-    await expect(page).toHaveTitle(/Payload Blank Template/)
-
-    const heading = page.locator('h1').first()
-
-    await expect(heading).toHaveText('Welcome to your new project.')
-  })
+test('unknown API routes return JSON 404 from the Worker', async ({ request }) => {
+  const response = await request.get('/api/missing')
+  expect(response.status()).toBe(404)
+  expect(await response.json()).toEqual({ error: 'Not found' })
 })

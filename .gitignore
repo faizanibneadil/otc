@@ -12,12 +12,13 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
+# cloudflare
+/.cloudflare/
+/.wrangler/
+.dev.vars*
 
 # production
-/build
+/dist
 
 # misc
 .DS_Store
@@ -29,18 +30,10 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
-.env*.local
-
-# vercel
-.vercel
+.env*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
-
-.env
-
-/media
 
 # Playwright
 node_modules/

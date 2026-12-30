@@ -1,22 +1,19 @@
-import Link from 'next/link'
-import { CreateChatButton } from '@/components/CreateChatButton'
 import { Header } from '@/components/Header'
 import { HeroPreview } from '@/components/landing/HeroPreview'
 import { Features } from '@/components/landing/Features'
 import { UseCases } from '@/components/landing/UseCases'
 import { Footer } from '@/components/landing/Footer'
 
-export default async function HomePage() {
+export function App() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <main className="flex min-h-screen flex-col bg-background">
       <Header
         nav={
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground sm:flex">
-            <Link href="#features" className="hover:text-foreground">Features</Link>
-            <Link href="#use-cases" className="hover:text-foreground">Use Cases</Link>
+            <a href="#features" className="hover:text-foreground">Features</a>
+            <a href="#use-cases" className="hover:text-foreground">Use Cases</a>
           </nav>
         }
-        rightSlot={<CreateChatButton />}
       />
 
       <section className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-10 px-6 py-16 sm:grid-cols-2">
@@ -28,7 +25,6 @@ export default async function HomePage() {
             Create a link, share it with anyone, and talk. No sign-up on either end,
             and the room closes itself after ten minutes of silence.
           </p>
-          <CreateChatButton />
         </div>
 
         <div className="flex justify-center sm:justify-end">
@@ -39,6 +35,6 @@ export default async function HomePage() {
       <Features />
       <UseCases />
       <Footer />
-    </div>
+    </main>
   )
 }

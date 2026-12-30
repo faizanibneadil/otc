@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 
 // One IP address may create only 10 rooms a minute, so every test gets its own
 test.beforeEach(async ({ context }) => {
@@ -9,6 +9,14 @@ test.beforeEach(async ({ context }) => {
 const input = (page: Page) => page.getByLabel('Message', { exact: true })
 const sendButton = (page: Page) => page.getByRole('button', { name: 'Send' })
 const chat = (page: Page) => page.getByRole('log')
+/** The line above the message box: the person's own name, unless there is something to report. */
+const notice = (page: Page) => page.getByRole('status')
+
+/** The random name this person sees for themselves. */
+async function ownName(page: Page) {
+  await expect(notice(page)).toHaveText(/^You are [A-Z][a-z]+ [A-Z][a-z]+$/)
+  return (await notice(page).innerText()).replace('You are ', '')
+}
 
 /** Creates a room from the landing page. Returns its ID once the chat is open. */
 async function createRoom(page: Page) {
@@ -27,6 +35,48 @@ async function joinRoom(browser: Browser, typed: string) {
   await expect(sendButton(page)).toBeEnabled()
   return page
 }
+
+/** What a person sees right behind an element: the doodles, or a plain solid colour. */
+const behind = (locator: Locator) =>
+  locator.evaluate((start) => {
+    for (let element: Element | null = start; element; element = element.parentElement) {
+      const { backgroundImage, backgroundColor } = getComputedStyle(element)
+      if (backgroundImage.includes('/doodles.svg')) return 'doodles'
+      // See-through colours are written as rgba(…) or with a slash
+      if (!/^rgba|\//.test(backgroundColor)) return 'plain'
+    }
+    return 'nothing'
+  })
+
+/** The lowest contrast between a text in this element and the solid colour behind that text. */
+const lowestContrast = (locator: Locator) =>
+  locator.evaluate((root) => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    const luminance = (color: string) => {
+      context.fillStyle = color
+      context.fillRect(0, 0, 1, 1)
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((byte) => {
+        const value = byte / 255
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    const contrasts: number[] = []
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      if (!texts.currentNode.nodeValue?.trim()) continue
+      const element = texts.currentNode.parentElement!
+      let solid = element
+      while (/^rgba|\//.test(getComputedStyle(solid).backgroundColor)) solid = solid.parentElement!
+      const [dark, light] = [
+        luminance(getComputedStyle(element).color),
+        luminance(getComputedStyle(solid).backgroundColor),
+      ].sort((a, b) => a - b)
+      contrasts.push((light + 0.05) / (dark + 0.05))
+    }
+    return Math.min(...contrasts)
+  })
 
 test('two people chat in a room, and own messages stay own after a refresh', async ({
   page,
@@ -77,6 +127,100 @@ test('three browsers create, join by ID and by link, and chat', async ({ page, b
   for (const person of [page, byId]) await expect(person.getByText('2 people')).toBeVisible()
 })
 
+for (const [arrival, arrive] of [
+  ['creating a room', async (page: Page) => void (await createRoom(page))],
+  [
+    'joining by ID',
+    async (page: Page, roomId: string) => {
+      await page.goto('/', { waitUntil: 'networkidle' })
+      await page.getByLabel('Room ID').first().fill(roomId)
+      await page.getByRole('button', { name: 'Join room' }).first().click()
+    },
+  ],
+  [
+    'opening a room link',
+    async (page: Page, roomId: string) => void (await page.goto(`/room/${roomId}`)),
+  ],
+  [
+    'a refresh',
+    async (page: Page, roomId: string) => {
+      await page.goto(`/room/${roomId}`)
+      await expect(sendButton(page)).toBeEnabled()
+      await page.reload()
+    },
+  ],
+] as const) {
+  test(`after ${arrival}, typing works without a click`, async ({ page }) => {
+    const { roomId } = await (await page.request.post('/api/rooms')).json()
+    await arrive(page, roomId)
+    await expect(sendButton(page)).toBeEnabled()
+    await expect(input(page)).toBeFocused()
+    await page.keyboard.type('no click')
+    await page.keyboard.press('Enter')
+    await expect(chat(page)).toHaveText('Youno click')
+    // Ready for the next message
+    await expect(input(page)).toBeFocused()
+  })
+}
+
+test('the doodles are behind the messages and around the message box', async ({ page }) => {
+  await createRoom(page)
+  expect(await behind(chat(page))).toBe('doodles')
+  expect(await behind(page.getByText('No messages yet.'))).toBe('plain')
+  await input(page).fill('hello')
+  await input(page).press('Enter')
+  expect(await behind(page.getByText('hello', { exact: true }))).toBe('plain')
+  expect(await behind(page.getByRole('status'))).toBe('doodles')
+  expect(await behind(input(page))).toBe('plain')
+})
+
+test('the header has the colour of the Send button, and its text is readable', async ({ page }) => {
+  await createRoom(page)
+  const header = page.getByRole('banner')
+  const red = await sendButton(page).evaluate((button) => getComputedStyle(button).backgroundColor)
+  await expect(header).toHaveCSS('background-color', red)
+  // Room ID, people count, countdown and Copy link. 4.5 is the WCAG AA minimum.
+  expect(await lowestContrast(header)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('everyone has their own name, and the others see that same name', async ({
+  page,
+  browser,
+}) => {
+  const roomId = await createRoom(page)
+  const friend = await joinRoom(browser, roomId)
+  const [name, friendName] = [await ownName(page), await ownName(friend)]
+  expect(friendName).not.toBe(name)
+
+  await input(page).fill('one')
+  await input(page).press('Enter')
+  await expect(chat(friend)).toHaveText(`${name}one`)
+  await input(friend).fill('two')
+  await input(friend).press('Enter')
+  await expect(chat(page)).toHaveText(`Youone${friendName}two`)
+
+  // Someone who joins later sees the names on the earlier messages too
+  const late = await joinRoom(browser, roomId)
+  await expect(chat(late)).toHaveText(`${name}one${friendName}two`)
+  expect([name, friendName]).not.toContain(await ownName(late))
+})
+
+test('a refresh keeps the name, for the person and for the others', async ({ page, browser }) => {
+  const friend = await joinRoom(browser, await createRoom(page))
+  const [name, friendName] = [await ownName(page), await ownName(friend)]
+  await input(friend).fill('before')
+  await input(friend).press('Enter')
+  await expect(chat(page)).toHaveText(`${friendName}before`)
+
+  await friend.reload()
+  await expect(notice(friend)).toHaveText(`You are ${friendName}`)
+  await input(friend).fill('after')
+  await input(friend).press('Enter')
+  // One label for both messages: they are still from the same person
+  await expect(chat(page)).toHaveText(`${friendName}beforeafter`)
+  await expect(notice(page)).toHaveText(`You are ${name}`)
+})
+
 test('a blank message is not sent', async ({ page }) => {
   await createRoom(page)
   await input(page).fill('   ')
@@ -89,13 +233,15 @@ test('a blank message is not sent', async ({ page }) => {
 
 test('a message over 2000 characters is explained and not sent', async ({ page }) => {
   await createRoom(page)
+  const name = await ownName(page)
   await input(page).fill('x'.repeat(2001))
-  await expect(page.getByText('Messages can have up to 2000 characters.')).toBeVisible()
+  await expect(notice(page)).toHaveText('Messages can have up to 2000 characters.')
   await expect(sendButton(page)).toBeDisabled()
   await input(page).press('Enter')
   await expect(input(page)).toHaveValue('x'.repeat(2001))
 
   await input(page).fill('x'.repeat(2000))
+  await expect(notice(page)).toHaveText(`You are ${name}`)
   await input(page).press('Enter')
   await expect(chat(page)).toHaveText(`You${'x'.repeat(2000)}`)
 })
@@ -150,12 +296,14 @@ test('sending too fast gives the message back until the wait is over', async ({
   browser,
 }) => {
   const friend = await joinRoom(browser, await createRoom(page))
+  const [name, friendName] = [await ownName(page), await ownName(friend)]
   // The room allows 10 messages in 10 seconds
   for (let n = 1; n <= 11; n++) {
     await input(page).fill(`message ${n}.`)
     await input(page).press('Enter')
   }
-  await expect(page.getByText(/^You're sending too fast\. Try again in \d+ sec\.$/)).toBeVisible()
+  await expect(notice(page)).toHaveText(/^You're sending too fast\. Try again in \d+ sec\.$/)
+  await expect(notice(friend)).toHaveText(`You are ${friendName}`)
   await expect(page.getByText('Try again in 7 sec.')).toBeVisible()
   await expect(input(page)).toHaveValue('message 11.')
   await expect(sendButton(page)).toBeDisabled()
@@ -165,7 +313,7 @@ test('sending too fast gives the message back until the wait is over', async ({
   for (const person of [page, friend]) await expect(chat(person)).not.toContainText('message 11.')
 
   await expect(sendButton(page)).toBeEnabled({ timeout: 12_000 })
-  await expect(page.getByText("You're sending too fast")).toBeHidden()
+  await expect(notice(page)).toHaveText(`You are ${name}`)
   await sendButton(page).click()
   for (const person of [page, friend]) await expect(chat(person)).toContainText('message 11.')
 })
@@ -174,6 +322,8 @@ test('an unknown room is closed, and a new one can be started there', async ({ p
   await page.goto('/room/0000000000', { waitUntil: 'networkidle' })
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
   await expect(input(page)).toBeHidden()
+  expect(await behind(page.getByRole('main'))).toBe('plain')
+  expect(await lowestContrast(page.locator('body'))).toBeGreaterThanOrEqual(4.5)
   await page.getByRole('button', { name: 'Create a new room' }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   await expect(page).not.toHaveURL('/room/0000000000')
@@ -207,20 +357,22 @@ test('running out of time while offline does not show the room as closed', async
   })
   await page.clock.install()
   await createRoom(page)
+  const name = await ownName(page)
   await input(page).fill('before')
   await input(page).press('Enter')
   await expect(chat(page)).toHaveText('Youbefore')
 
   offline = true
   await page.clock.fastForward('06:00')
-  await expect(page.getByText('Connection lost. Reconnecting…')).toBeVisible()
+  await expect(notice(page)).toHaveText('Connection lost. Reconnecting…')
   await page.clock.runFor('00:30')
-  await expect(page.getByText('Connection lost. Reconnecting…')).toBeVisible()
+  await expect(notice(page)).toHaveText('Connection lost. Reconnecting…')
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeHidden()
 
   offline = false
   await page.clock.runFor('00:10')
   await expect(sendButton(page)).toBeEnabled()
+  await expect(notice(page)).toHaveText(`You are ${name}`)
   await expect(chat(page)).toHaveText('Youbefore')
 })
 

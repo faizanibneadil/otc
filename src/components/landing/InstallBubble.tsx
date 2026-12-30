@@ -1,6 +1,7 @@
 import { EllipsisIcon, ShareIcon } from 'lucide-react'
 import { useReducer, useRef, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 /** Chromium only, so TypeScript does not know it */
 type InstallPromptEvent = Event & { prompt: () => Promise<unknown> }
@@ -29,10 +30,10 @@ function isIosBrowser() {
 }
 
 /**
- * Floating button that installs OTC as an app. Apple lets no website start this, so an iPhone gets
+ * Button that installs OTC as an app. Apple lets no website start this, so an iPhone gets
  * the steps instead. Shows nothing in the installed app and in browsers that cannot install.
  */
-export function InstallBubble() {
+export function InstallBubble({ className }: { className?: string }) {
   const installPrompt = useSyncExternalStore(
     subscribe,
     () => window.installPrompt,
@@ -64,20 +65,10 @@ export function InstallBubble() {
 
   return (
     <>
-      {/* Sticky and last on the page: it floats, but at the end it rests below the footer links */}
-      <aside
-        data-install-bubble
-        aria-label="Install OTC"
-        className="pointer-events-none sticky bottom-0 flex justify-center p-4 sm:justify-end"
-      >
-        <div className="pointer-events-auto flex animate-in items-center gap-3 rounded-4xl border-2 border-primary-foreground bg-primary py-1.5 pr-1.5 pl-4 text-sm font-medium text-primary-foreground shadow-xl shadow-black/30 duration-300 fade-in slide-in-from-bottom-4 motion-reduce:animate-none">
+      <aside aria-label="Install OTC" className={cn('flex justify-center', className)}>
+        <div className="flex animate-in items-center gap-3 rounded-4xl border-2 border-primary-foreground bg-primary py-1 pr-1 pl-4 text-sm font-medium text-primary-foreground shadow-lg shadow-black/20 duration-300 fade-in motion-reduce:animate-none">
           Get the OTC app
-          <Button
-            variant="secondary"
-            size="lg"
-            className="-scroll-mb-32 focus-visible:ring-foreground"
-            onClick={install}
-          >
+          <Button variant="secondary" className="focus-visible:ring-foreground" onClick={install}>
             Install
           </Button>
         </div>

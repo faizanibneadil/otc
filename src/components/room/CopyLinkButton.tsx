@@ -30,7 +30,12 @@ export function CopyLinkButton() {
   }
 
   return (
-    <Button variant="outline" onClick={copy} disabled={!useHydrated()}>
+    <Button
+      variant="outline"
+      className="text-foreground focus-visible:ring-foreground"
+      onClick={copy}
+      disabled={!useHydrated()}
+    >
       <Icon />
       <span aria-live="polite" className="max-[24rem]:sr-only">
         {label}

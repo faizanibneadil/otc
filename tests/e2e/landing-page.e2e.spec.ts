@@ -82,6 +82,60 @@ test('a question opens to show its answer', async ({ page }) => {
   await expect(answer).toBeVisible()
 })
 
+// Heights are what a browser with its bars showing leaves of the screen
+for (const [device, width, height] of [
+  ['small phone', 360, 640],
+  ['iPhone SE', 375, 553],
+  ['iPhone', 390, 664],
+  ['small laptop', 1366, 625],
+  ['laptop', 1440, 765],
+] as const) {
+  test(`Create is on screen without scrolling on a ${device}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    const create = starter(page, 'hero').getByRole('button', { name: 'Create a new room' })
+    await expect(create).toBeInViewport({ ratio: 1 })
+  })
+}
+
+// The hero hides what sticks out, so a cut wordmark causes no sideways scroll
+for (const [width, textSize] of [
+  [320, '100%'],
+  [320, '200%'],
+  [768, '100%'],
+  [1920, '100%'],
+] as const) {
+  test(`the OTC wordmark is not cut off at ${width}px and ${textSize} text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page)
+    await page.addStyleTag({ content: `html { font-size: ${textSize} }` })
+    const { left, right } = await page
+      .getByRole('main')
+      .getByText('OTC', { exact: true })
+      .evaluate((wordmark) => {
+        const text = document.createRange()
+        text.selectNodeContents(wordmark)
+        return text.getBoundingClientRect()
+      })
+    expect(left).toBeGreaterThanOrEqual(0)
+    expect(right).toBeLessThanOrEqual(width)
+  })
+}
+
+test('the header of an open room and of a closed one leads home', async ({ page, request }) => {
+  const { roomId } = await (await request.post('/api/rooms')).json()
+  for (const [path, ready] of [
+    [`/room/${roomId}`, page.getByText('1 person')],
+    ['/room/zzzzzzzzzz', page.getByRole('heading', { name: 'This room is closed' })],
+  ] as const) {
+    await page.goto(path)
+    await expect(ready).toBeVisible()
+    await page.getByRole('banner').getByRole('link', { name: 'OTC' }).click()
+    await expect(page).toHaveURL('/')
+    await expect(page.locator('h1')).toHaveText('Start a chat that disappears')
+  }
+})
+
 test('the tab title follows the page when leaving the 404 page', async ({ page }) => {
   await page.goto('/missing', { waitUntil: 'networkidle' })
   await expect(page).toHaveTitle('Page not found | OTC')

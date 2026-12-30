@@ -8,6 +8,7 @@ pnpm dev        # http://localhost:5173
 pnpm build
 pnpm typecheck
 pnpm lint
+pnpm test       # chat room tests, inside the Workers runtime
 pnpm test:e2e   # needs a Playwright Chromium
 ```
 

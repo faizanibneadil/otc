@@ -15,14 +15,15 @@ const MAX_LIFETIME = 60 * MINUTE
 // shortcut: people who join see only the latest messages, add paging if rooms get busier than this
 const HISTORY_LIMIT = 500
 
-// Messages allowed in any 10 seconds. One internet connection can send 50 in all its rooms together
-// (cloudflare.config.ts), so someone posing as many senders cannot use up a room's limit alone.
+// Messages allowed in this room in any 10 seconds. A network is one IP address: it gets half of the
+// room, so someone posing as many senders cannot keep the others from writing.
 const RATE_PERIOD = 10_000
 const SENDER_LIMIT = 10
+const NETWORK_LIMIT = 50
 const ROOM_LIMIT = 100
 
 type Participant = { senderId: string; network?: string }
-type Send = { senderId: string; sentAt: number }
+type Send = Participant & { sentAt: number }
 
 /**
  * One chat room. It exists from `create()` until its alarm fires, which deletes everything:
@@ -84,8 +85,8 @@ export class ChatRoom extends Server {
     const event = parseClientEvent(data)
     if (!event) return
 
-    const { senderId, network } = connection.state
-    const retryAfter = await this.takeSendSlot(senderId, network)
+    const { senderId } = connection.state
+    const retryAfter = await this.takeSendSlot(connection.state)
     if (retryAfter > 0) {
       return send(connection, { type: 'rate-limited', text: event.text, retryAfter })
     }
@@ -127,29 +128,26 @@ export class ChatRoom extends Server {
   }
 
   /** Counts one message towards the limits. Returns 0, or the milliseconds to wait if it is refused. */
-  private async takeSendSlot(senderId: string, network?: string) {
+  private async takeSendSlot({ senderId, network }: Participant) {
     const now = Date.now()
-    const wait = this.rateLimitWait(senderId, now)
+    this.recentSends = this.recentSends.filter(({ sentAt }) => sentAt > now - RATE_PERIOD)
+    const bySender = this.recentSends.filter((sent) => sent.senderId === senderId)
+    const byNetwork = this.recentSends.filter((sent) => network && sent.network === network)
+    const wait = Math.max(
+      waitFor(bySender, SENDER_LIMIT, now),
+      waitFor(byNetwork, NETWORK_LIMIT, now),
+      waitFor(this.recentSends, ROOM_LIMIT, now),
+    )
     if (wait > 0) return wait
 
     // Counted before the check below finishes, so messages sent all at once cannot slip through
-    const sending = { senderId, sentAt: now }
+    const sending = { senderId, network, sentAt: now }
     this.recentSends.push(sending)
+    // The same network can be busy in other rooms too
     if (await isWithinLimit(env.MESSAGE_LIMIT, network)) return 0
 
     this.recentSends = this.recentSends.filter((sent) => sent !== sending)
     return RATE_PERIOD
-  }
-
-  private rateLimitWait(senderId: string, now: number) {
-    this.recentSends = this.recentSends.filter(({ sentAt }) => sentAt > now - RATE_PERIOD)
-    const ownSends = this.recentSends.filter((sent) => sent.senderId === senderId)
-
-    // A full limit frees up when its oldest message is 10 seconds old
-    const oldestOwn = ownSends.at(-SENDER_LIMIT)
-    const oldestInRoom = this.recentSends.at(-ROOM_LIMIT)
-    const blockedUntil = Math.max(oldestOwn?.sentAt ?? 0, oldestInRoom?.sentAt ?? 0) + RATE_PERIOD
-    return Math.max(0, blockedUntil - now)
   }
 
   private saveMessage(senderId: string, text: string) {
@@ -177,6 +175,12 @@ export class ChatRoom extends Server {
   private announce(event: ServerEvent) {
     this.broadcast(JSON.stringify(event))
   }
+}
+
+/** Milliseconds until one more message fits: a full limit frees up when its oldest one is 10 seconds old. */
+function waitFor(sends: Send[], limit: number, now: number) {
+  const oldest = sends.at(-limit)
+  return oldest ? oldest.sentAt + RATE_PERIOD - now : 0
 }
 
 function send(connection: Connection, event: ServerEvent) {

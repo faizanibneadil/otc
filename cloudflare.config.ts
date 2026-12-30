@@ -9,10 +9,15 @@ export default defineConfig({
     domains: ['otc.devslix.com'],
     observability: { enabled: true },
     env: {
-      // Both are per IP address. Kept loose because everyone on one WiFi or mobile network can share one.
+      // All are per IP address. Kept loose because everyone on one WiFi or mobile network can share one.
       ROOM_CREATION_LIMIT: bindings.rateLimit({
         namespace: '1001',
         simple: { limit: 10, period: 60 },
+      }),
+      // Every join reads the room's history, and the free plan limits database reads per day
+      JOIN_LIMIT: bindings.rateLimit({
+        namespace: '1003',
+        simple: { limit: 60, period: 60 },
       }),
       // Across all rooms. ChatRoom.ts has the limits inside one room, over the same 10 seconds.
       MESSAGE_LIMIT: bindings.rateLimit({

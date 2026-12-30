@@ -39,21 +39,28 @@ function HomePage() {
     <>
       {/* One screen high. The equal rows around <main> keep it in the exact centre despite the header. */}
       <div className="grid min-h-svh grid-cols-1 grid-rows-[1fr_auto_1fr] bg-primary bg-[url(/doodles.svg)] text-primary-foreground">
-        <Header
-          className="flex-wrap self-start border-transparent"
-          nav={
-            <Button
-              variant="outline"
-              size="lg"
-              className="text-foreground focus-visible:ring-foreground"
-              onClick={create.createRoom}
-              disabled={!hydrated || create.creating}
-              focusableWhenDisabled
-            >
-              Create room
-            </Button>
-          }
-        />
+        <div className="flex flex-col justify-between">
+          <Header
+            className="flex-wrap border-transparent"
+            nav={
+              <Button
+                variant="outline"
+                size="lg"
+                className="text-foreground focus-visible:ring-foreground"
+                onClick={create.createRoom}
+                disabled={!hydrated || create.creating}
+                focusableWhenDisabled
+              >
+                Create room
+              </Button>
+            }
+          />
+          {/* Keeps its height while empty, so nothing moves when the button appears. Uses the header's
+              bottom padding, or a phone on its side would not fit it all on one screen. */}
+          <div className="-mt-4 flex min-h-15 items-end justify-center px-4 pb-3 [@media(min-height:40rem)]:pb-6">
+            <InstallBubble />
+          </div>
+        </div>
         <main className="flex flex-col items-center gap-8 px-4 text-center sm:px-6">
           <h1 className="max-w-full font-heading text-4xl font-bold tracking-tight text-balance wrap-break-word md:text-5xl">
             Start a chat that disappears
@@ -63,7 +70,6 @@ function HomePage() {
       </div>
       <AdSlot />
       <Footer />
-      <InstallBubble />
     </>
   )
 }

@@ -96,9 +96,3 @@
 @utility room-id {
     font-feature-settings: "calt" 0;
 }
-
-/* Keeps the link that has keyboard focus above the floating install button. The button itself undoes it,
-   or the page would scroll when it gets focus. */
-html:has([data-install-bubble]) {
-    scroll-padding-bottom: 8rem;
-}

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
+import { InstallBubble } from '@/components/landing/InstallBubble'
 import { RoomStarter } from '@/components/landing/RoomStarter'
 import { useCreateRoom } from '@/components/landing/useCreateRoom'
 import { Countdown } from '@/components/room/Countdown'
@@ -95,6 +96,8 @@ export function Room({ roomId }: { roomId: string }) {
       <div className="flex min-h-0 flex-1 justify-center bg-primary/20 bg-[linear-gradient(#fff8,#fff8),url(/doodles.svg)]">
         <AdSlot className="mx-0 w-[192px] shrink-0 p-4 max-lg:hidden xl:w-[332px]" />
         <main className="flex min-w-0 max-w-3xl flex-1 flex-col">
+          {/* Gone on a short screen, such as an Android phone with its keyboard open, to leave room for the messages */}
+          <InstallBubble className="px-4 pt-3 pb-2 [@media(max-height:30rem)]:hidden" />
           <div
             ref={scrollerRef}
             tabIndex={0}

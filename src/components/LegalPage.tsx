@@ -1,9 +1,9 @@
 import { Footer } from '@/components/landing/Footer'
 import { Header } from '@/components/Header'
 
-type LegalPageProps = { title: string; updated: string; intro: string; children: React.ReactNode }
+type LegalPageProps = { title: string; updated?: string; intro: string; children: React.ReactNode }
 
-/** Layout of the Terms and Privacy pages. */
+/** Layout of the text pages: Terms, Privacy and How it works. */
 export function LegalPage({ title, updated, intro, children }: LegalPageProps) {
   return (
     <>
@@ -17,7 +17,7 @@ export function LegalPage({ title, updated, intro, children }: LegalPageProps) {
               {title}
             </h1>
             <p className="mt-6 text-lg">{intro}</p>
-            <p className="mt-4 text-sm">Last updated: {updated}</p>
+            {updated && <p className="mt-4 text-sm">Last updated: {updated}</p>}
           </div>
         </div>
         <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-14 md:py-20">{children}</div>

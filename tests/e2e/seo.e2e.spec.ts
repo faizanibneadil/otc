@@ -45,7 +45,7 @@ test('robots.txt blocks the API only, so crawlers can see the noindex of rooms',
   expect(lines).toContain(`Sitemap: ${SITE}/sitemap.xml`)
 })
 
-test('the sitemap lists the home page, only final addresses and no rooms', async ({ request }) => {
+test('the sitemap lists every page at its final address, and no rooms', async ({ request }) => {
   const isDevServer = (await request.get('/@vite/client')).ok()
   test.skip(isDevServer, 'sitemap.xml is only made by the production build')
 
@@ -53,7 +53,9 @@ test('the sitemap lists the home page, only final addresses and no rooms', async
   const response = await request.get('/sitemap.xml')
   expect(response.status()).toBe(200)
   const urls = [...(await response.text()).matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, url]) => url)
-  expect(urls).toContain(`${SITE}/`)
+  expect(urls.toSorted()).toEqual(
+    ['/', '/how-it-works', '/privacy', '/terms'].map((path) => SITE + path),
+  )
 
   for (const url of urls) {
     expect(url.startsWith(`${SITE}/`)).toBe(true)

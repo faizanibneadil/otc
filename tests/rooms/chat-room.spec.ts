@@ -155,18 +155,6 @@ describe('messages', () => {
     expect(stranger.texts()).toEqual([])
   })
 
-  test('everyone gets their own two-word name, even when the random one is taken', async () => {
-    const roomId = await createRoom()
-    // Always picks the first words
-    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
-    onTestFinished(() => random.mockRestore())
-    const names = [await join(roomId), await join(roomId), await join(roomId)].map(
-      ({ welcome }) => welcome.name,
-    )
-    expect(names[0]).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/)
-    expect(new Set(names).size).toBe(3)
-  })
-
   test("the sender's private key is never shown", async () => {
     const roomId = await createRoom()
     const [ali, sara] = [await join(roomId, 'ali-secret'), await join(roomId, 'sara-secret')]
@@ -203,6 +191,60 @@ describe('messages', () => {
     // Ali's messages are handled in order, so by now all the invalid ones have been
     expect((await say(ali, 'still connected')).message.id).toBe(1)
     expect(ali.texts()).toEqual(['still connected'])
+  })
+})
+
+describe('names', () => {
+  /** Makes every random pick the same, so that everyone would get the same name. */
+  function alwaysPickTheSame() {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    onTestFinished(() => random.mockRestore())
+  }
+
+  test('are two words, with a number once ten picks were taken', async () => {
+    alwaysPickTheSame()
+    const roomId = await createRoom()
+    const first = (await join(roomId)).welcome.name
+    expect(first).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/)
+    expect((await join(roomId)).welcome.name).toBe(`${first} 11`)
+    expect((await join(roomId)).welcome.name).toBe(`${first} 12`)
+
+    // Only names in the same room count as taken
+    expect((await join(await createRoom())).welcome.name).toBe(first)
+  })
+
+  test('of people who left stay on their messages and are not given to anyone else', async () => {
+    alwaysPickTheSame()
+    const roomId = await createRoom()
+    const ali = await join(roomId, 'ali')
+    const sara = await join(roomId)
+    await say(ali, 'bye')
+    ali.socket.close()
+    await vi.waitFor(() => expect(sara.people()).toBe(1))
+
+    const { welcome } = await join(roomId)
+    expect(welcome.messages).toMatchObject([{ text: 'bye', senderName: ali.welcome.name }])
+    expect([ali.welcome.name, sara.welcome.name]).not.toContain(welcome.name)
+    expect((await join(roomId, 'ali')).welcome.name).toBe(ali.welcome.name)
+  })
+
+  test('are shared by two tabs with the same key, even when both open at once', async () => {
+    const roomId = await createRoom()
+    const [tab, otherTab] = await Promise.all([join(roomId, 'ali'), join(roomId, 'ali')])
+    expect(otherTab.welcome.name).toBe(tab.welcome.name)
+    for (const person of [tab, otherTab]) {
+      expect((await say(person, 'hi')).message.senderName).toBe(tab.welcome.name)
+    }
+  })
+
+  test('survive hibernation', async () => {
+    const roomId = await createRoom()
+    const ali = await join(roomId, 'ali')
+    await evictDurableObject(stubOf(roomId))
+    expect((await say(ali, 'still me')).message.senderName).toBe(ali.welcome.name)
+
+    await evictDurableObject(stubOf(roomId))
+    expect((await join(roomId, 'ali')).welcome.name).toBe(ali.welcome.name)
   })
 })
 

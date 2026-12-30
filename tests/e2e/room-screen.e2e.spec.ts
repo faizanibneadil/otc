@@ -9,6 +9,14 @@ test.beforeEach(async ({ context }) => {
 const input = (page: Page) => page.getByLabel('Message', { exact: true })
 const sendButton = (page: Page) => page.getByRole('button', { name: 'Send' })
 const chat = (page: Page) => page.getByRole('log')
+/** The line above the message box: the person's own name, unless there is something to report. */
+const notice = (page: Page) => page.getByRole('status')
+
+/** The random name this person sees for themselves. */
+async function ownName(page: Page) {
+  await expect(notice(page)).toHaveText(/^You are [A-Z][a-z]+ [A-Z][a-z]+$/)
+  return (await notice(page).innerText()).replace('You are ', '')
+}
 
 /** Creates a room from the landing page. Returns its ID once the chat is open. */
 async function createRoom(page: Page) {
@@ -138,6 +146,44 @@ test('the doodles are behind the messages, not behind text or the message box', 
   expect(await behind(page.getByRole('status'))).toBe('plain')
 })
 
+test('everyone has their own name, and the others see that same name', async ({
+  page,
+  browser,
+}) => {
+  const roomId = await createRoom(page)
+  const friend = await joinRoom(browser, roomId)
+  const [name, friendName] = [await ownName(page), await ownName(friend)]
+  expect(friendName).not.toBe(name)
+
+  await input(page).fill('one')
+  await input(page).press('Enter')
+  await expect(chat(friend)).toHaveText(`${name}one`)
+  await input(friend).fill('two')
+  await input(friend).press('Enter')
+  await expect(chat(page)).toHaveText(`Youone${friendName}two`)
+
+  // Someone who joins later sees the names on the earlier messages too
+  const late = await joinRoom(browser, roomId)
+  await expect(chat(late)).toHaveText(`${name}one${friendName}two`)
+  expect([name, friendName]).not.toContain(await ownName(late))
+})
+
+test('a refresh keeps the name, for the person and for the others', async ({ page, browser }) => {
+  const friend = await joinRoom(browser, await createRoom(page))
+  const [name, friendName] = [await ownName(page), await ownName(friend)]
+  await input(friend).fill('before')
+  await input(friend).press('Enter')
+  await expect(chat(page)).toHaveText(`${friendName}before`)
+
+  await friend.reload()
+  await expect(notice(friend)).toHaveText(`You are ${friendName}`)
+  await input(friend).fill('after')
+  await input(friend).press('Enter')
+  // One label for both messages: they are still from the same person
+  await expect(chat(page)).toHaveText(`${friendName}beforeafter`)
+  await expect(notice(page)).toHaveText(`You are ${name}`)
+})
+
 test('a blank message is not sent', async ({ page }) => {
   await createRoom(page)
   await input(page).fill('   ')
@@ -150,13 +196,15 @@ test('a blank message is not sent', async ({ page }) => {
 
 test('a message over 2000 characters is explained and not sent', async ({ page }) => {
   await createRoom(page)
+  const name = await ownName(page)
   await input(page).fill('x'.repeat(2001))
-  await expect(page.getByText('Messages can have up to 2000 characters.')).toBeVisible()
+  await expect(notice(page)).toHaveText('Messages can have up to 2000 characters.')
   await expect(sendButton(page)).toBeDisabled()
   await input(page).press('Enter')
   await expect(input(page)).toHaveValue('x'.repeat(2001))
 
   await input(page).fill('x'.repeat(2000))
+  await expect(notice(page)).toHaveText(`You are ${name}`)
   await input(page).press('Enter')
   await expect(chat(page)).toHaveText(`You${'x'.repeat(2000)}`)
 })
@@ -211,12 +259,14 @@ test('sending too fast gives the message back until the wait is over', async ({
   browser,
 }) => {
   const friend = await joinRoom(browser, await createRoom(page))
+  const [name, friendName] = [await ownName(page), await ownName(friend)]
   // The room allows 10 messages in 10 seconds
   for (let n = 1; n <= 11; n++) {
     await input(page).fill(`message ${n}.`)
     await input(page).press('Enter')
   }
-  await expect(page.getByText(/^You're sending too fast\. Try again in \d+ sec\.$/)).toBeVisible()
+  await expect(notice(page)).toHaveText(/^You're sending too fast\. Try again in \d+ sec\.$/)
+  await expect(notice(friend)).toHaveText(`You are ${friendName}`)
   await expect(page.getByText('Try again in 7 sec.')).toBeVisible()
   await expect(input(page)).toHaveValue('message 11.')
   await expect(sendButton(page)).toBeDisabled()
@@ -226,7 +276,7 @@ test('sending too fast gives the message back until the wait is over', async ({
   for (const person of [page, friend]) await expect(chat(person)).not.toContainText('message 11.')
 
   await expect(sendButton(page)).toBeEnabled({ timeout: 12_000 })
-  await expect(page.getByText("You're sending too fast")).toBeHidden()
+  await expect(notice(page)).toHaveText(`You are ${name}`)
   await sendButton(page).click()
   for (const person of [page, friend]) await expect(chat(person)).toContainText('message 11.')
 })
@@ -269,20 +319,22 @@ test('running out of time while offline does not show the room as closed', async
   })
   await page.clock.install()
   await createRoom(page)
+  const name = await ownName(page)
   await input(page).fill('before')
   await input(page).press('Enter')
   await expect(chat(page)).toHaveText('Youbefore')
 
   offline = true
   await page.clock.fastForward('06:00')
-  await expect(page.getByText('Connection lost. Reconnecting…')).toBeVisible()
+  await expect(notice(page)).toHaveText('Connection lost. Reconnecting…')
   await page.clock.runFor('00:30')
-  await expect(page.getByText('Connection lost. Reconnecting…')).toBeVisible()
+  await expect(notice(page)).toHaveText('Connection lost. Reconnecting…')
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeHidden()
 
   offline = false
   await page.clock.runFor('00:10')
   await expect(sendButton(page)).toBeEnabled()
+  await expect(notice(page)).toHaveText(`You are ${name}`)
   await expect(chat(page)).toHaveText('Youbefore')
 })
 

@@ -35,7 +35,7 @@ function HomePage() {
           }
         />
         <main className="flex flex-col items-center gap-8 px-4 text-center sm:px-6">
-          <h1 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl">
+          <h1 className="max-w-full font-heading text-4xl font-bold tracking-tight text-balance wrap-break-word md:text-5xl">
             Start a chat that disappears
           </h1>
           <RoomStarter {...create} />

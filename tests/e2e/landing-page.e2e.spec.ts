@@ -87,11 +87,21 @@ for (const [device, width, height] of [
   })
 }
 
-test('no sideways scroll on a phone with text at 200%', async ({ page }) => {
+for (const width of [320, 390]) {
+  test(`no sideways scroll at ${width}px with text at 200%`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await open(page)
+    await page.addStyleTag({ content: 'html { font-size: 200% }' })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  })
+}
+
+test('Create or join a room in the footer goes back to the top', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)
-  await page.addStyleTag({ content: 'html { font-size: 200% }' })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByRole('link', { name: 'Create or join a room' }).click()
+  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeInViewport()
+  expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 
 test('every footer link to a page of this site works', async ({ page, request }) => {

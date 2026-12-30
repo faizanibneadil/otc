@@ -22,7 +22,8 @@ export function Footer() {
         </div>
 
         <nav aria-label="Footer" className="flex flex-col text-sm">
-          <Link to="/" className="py-2 hover:underline">
+          {/* On the home page itself the router has nowhere to go, so scroll up */}
+          <Link to="/" onClick={() => window.scrollTo(0, 0)} className="py-2 hover:underline">
             Create or join a room
           </Link>
           <Link to="/terms" className="py-2 hover:underline">

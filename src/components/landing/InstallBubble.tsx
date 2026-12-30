@@ -41,15 +41,23 @@ export function InstallBubble() {
   const ios = useSyncExternalStore(subscribe, isIosBrowser, () => false)
   const [, rerender] = useReducer((count: number) => count + 1, 0)
   const stepsRef = useRef<HTMLDialogElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
 
   if (!installPrompt && !ios) return null
 
   async function install() {
-    if (!installPrompt) return stepsRef.current!.showModal()
-    await installPrompt.prompt()
-    // Each prompt works once. The browser sends a new one when it may be asked again.
-    if (window.installPrompt === installPrompt) {
-      window.installPrompt = undefined
+    if (!installPrompt) {
+      stepsRef.current!.showModal()
+      // Otherwise "Got it" gets the focus, and steps that don't fit open scrolled to the end
+      titleRef.current!.focus()
+      return
+    }
+    try {
+      await installPrompt.prompt()
+    } catch {
+      // Each prompt works once. After a Cancel the browser sends a new one; if it didn't, this
+      // button can do nothing more.
+      if (window.installPrompt === installPrompt) window.installPrompt = undefined
       rerender()
     }
   }
@@ -67,7 +75,7 @@ export function InstallBubble() {
           <Button
             variant="secondary"
             size="lg"
-            className="-scroll-mb-24 focus-visible:ring-foreground"
+            className="-scroll-mb-32 focus-visible:ring-foreground"
             onClick={install}
           >
             Install
@@ -82,7 +90,12 @@ export function InstallBubble() {
           {...{ closedby: 'any' }}
           className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-[2rem] bg-card p-6 text-card-foreground shadow-xl backdrop:bg-black/50"
         >
-          <h1 id="install-title" className="font-heading text-2xl font-bold tracking-tight">
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            id="install-title"
+            className="outline-none font-heading text-2xl font-bold tracking-tight"
+          >
             Add OTC to your Home Screen
           </h1>
           <ol className="mt-4 flex list-decimal flex-col gap-3 pl-5">
@@ -102,7 +115,7 @@ export function InstallBubble() {
               Tap <strong>Add</strong>.
             </li>
           </ol>
-          <p className="mt-4 text-sm text-muted-foreground">
+          <p className="mt-4 text-sm wrap-break-word text-muted-foreground">
             Not in the list? Open otc.devslix.com in Safari and try there.
           </p>
           <form method="dialog" className="mt-6">

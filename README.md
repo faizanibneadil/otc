@@ -18,8 +18,9 @@ pnpm test:e2e   # needs a Playwright Chromium
 
 ## Room API
 
-- `POST /api/rooms` creates a room and returns `{ "roomId": "..." }`.
-- `GET /api/rooms/:roomId` is the room's WebSocket. Events are JSON, typed in `src/rooms/protocol.ts`. Pass a random private `?_pk=` to keep the same `senderId` after a refresh.
+- `POST /api/rooms` creates a room and returns `{ "roomId": "..." }`. One IP address can create about 10 rooms per minute, then gets status `429`.
+- `GET /api/rooms/:roomId` is the room's WebSocket. Events are JSON, typed in `src/rooms/protocol.ts`. Pass a random private `?_pk=` to keep the same `senderId` after a refresh (at most 256 bytes, longer gets status `400`).
+- One sender can send 10 messages in 10 seconds, and a whole room 50. A message over the limit is not saved or shown to anyone; its sender gets a `rate-limited` event with the text and how long to wait.
 - A room deletes itself 5 minutes after its last message (or its creation), and always 1 hour after creation. Sockets then close with code `4404`, which is also what an unknown room ID gets.
 
 ## Deploy

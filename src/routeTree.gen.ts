@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as RoomRoomIdRouteImport } from './routes/room/$roomId'
 import { Route as ApiRoomsIndexRouteImport } from './routes/api/rooms/index'
 import { Route as ApiRoomsRoomIdRouteImport } from './routes/api/rooms/$roomId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoomRoomIdRoute = RoomRoomIdRouteImport.update({
+  id: '/room/$roomId',
+  path: '/room/$roomId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiRoomsIndexRoute = ApiRoomsIndexRouteImport.update({
@@ -31,30 +37,34 @@ const ApiRoomsRoomIdRoute = ApiRoomsRoomIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
   '/api/rooms/': typeof ApiRoomsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
   '/api/rooms': typeof ApiRoomsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
   '/api/rooms/': typeof ApiRoomsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/rooms/$roomId' | '/api/rooms/'
+  fullPaths: '/' | '/room/$roomId' | '/api/rooms/$roomId' | '/api/rooms/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/rooms/$roomId' | '/api/rooms'
-  id: '__root__' | '/' | '/api/rooms/$roomId' | '/api/rooms/'
+  to: '/' | '/room/$roomId' | '/api/rooms/$roomId' | '/api/rooms'
+  id: '__root__' | '/' | '/room/$roomId' | '/api/rooms/$roomId' | '/api/rooms/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  RoomRoomIdRoute: typeof RoomRoomIdRoute
   ApiRoomsRoomIdRoute: typeof ApiRoomsRoomIdRoute
   ApiRoomsIndexRoute: typeof ApiRoomsIndexRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/room/$roomId': {
+      id: '/room/$roomId'
+      path: '/room/$roomId'
+      fullPath: '/room/$roomId'
+      preLoaderRoute: typeof RoomRoomIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/rooms/': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  RoomRoomIdRoute: RoomRoomIdRoute,
   ApiRoomsRoomIdRoute: ApiRoomsRoomIdRoute,
   ApiRoomsIndexRoute: ApiRoomsIndexRoute,
 }

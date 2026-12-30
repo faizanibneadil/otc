@@ -1,39 +1,43 @@
 const useCases = [
-    {
-        title: "Quick support handoff",
-        description: "Drop a customer straight into a live conversation without asking them to sign up first.",
-    },
-    {
-        title: "Anonymous feedback",
-        description: "Let someone speak freely without a named account attached to what they say.",
-    },
-    {
-        title: "One-off coordination",
-        description: "Sort out a plan with someone you'll likely never message again after today.",
-    },
-    {
-        title: "Pairing on something quickly",
-        description: "Share a link in a call or a doc, talk it through, and let the room close on its own.",
-    },
+  {
+    title: 'Selling something online',
+    description:
+      'Give a buyer a room ID instead of your phone number. Agree on the price and the pickup, and neither of you has to save a contact.',
+  },
+  {
+    title: 'Getting a group to one decision',
+    description:
+      'Where to eat, which film, who is driving. Settle it in ten minutes without adding one more group to everyone’s phone.',
+  },
+  {
+    title: 'Moving a link to your other device',
+    description:
+      'Open the same room on your laptop and your phone, paste the text on one and copy it from the other.',
+  },
+  {
+    title: 'Asking questions in a class or meetup',
+    description:
+      'Put the room ID on the screen. People can ask without raising a hand or saying who they are.',
+  },
 ]
 
 export function UseCases() {
-    return (
-        <section id="use-cases" className="border-t border-border bg-secondary/40">
-            <div className="mx-auto max-w-4xl px-6 py-20">
-                <h2 className="max-w-md text-2xl font-semibold tracking-tight text-foreground">
-                    Where a temporary chat works better than a permanent one
-                </h2>
+  return (
+    <section id="use-cases" className="border-t">
+      <div className="mx-auto grid w-full max-w-6xl gap-12 px-6 py-20 md:py-28 lg:grid-cols-[2fr_3fr]">
+        <h2 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl lg:sticky lg:top-12 lg:self-start">
+          For the chats you will never scroll back to
+        </h2>
 
-                <dl className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2">
-                    {useCases.map((useCase) => (
-                        <div key={useCase.title}>
-                            <dt className="text-base font-medium text-foreground">{useCase.title}</dt>
-                            <dd className="mt-1 text-sm text-muted-foreground">{useCase.description}</dd>
-                        </div>
-                    ))}
-                </dl>
+        <dl className="divide-y">
+          {useCases.map(({ title, description }) => (
+            <div key={title} className="py-7 first:pt-0 last:pb-0">
+              <dt className="font-semibold">{title}</dt>
+              <dd className="mt-1 max-w-[60ch] text-muted-foreground">{description}</dd>
             </div>
-        </section>
-    )
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
 }

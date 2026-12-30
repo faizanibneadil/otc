@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 
 // One IP address may create only 10 rooms a minute, so every test gets its own
 test.beforeEach(async ({ context }) => {
@@ -27,6 +27,18 @@ async function joinRoom(browser: Browser, typed: string) {
   await expect(sendButton(page)).toBeEnabled()
   return page
 }
+
+/** What a person sees right behind an element: the doodles, or a plain solid colour. */
+const behind = (locator: Locator) =>
+  locator.evaluate((start) => {
+    for (let element: Element | null = start; element; element = element.parentElement) {
+      const { backgroundImage, backgroundColor } = getComputedStyle(element)
+      if (backgroundImage.includes('/doodles.svg')) return 'doodles'
+      // See-through colours are written as rgba(…) or with a slash
+      if (!/^rgba|\//.test(backgroundColor)) return 'plain'
+    }
+    return 'nothing'
+  })
 
 test('two people chat in a room, and own messages stay own after a refresh', async ({
   page,
@@ -75,6 +87,55 @@ test('three browsers create, join by ID and by link, and chat', async ({ page, b
 
   await byLink.context().close()
   for (const person of [page, byId]) await expect(person.getByText('2 people')).toBeVisible()
+})
+
+for (const [arrival, arrive] of [
+  ['creating a room', async (page: Page) => void (await createRoom(page))],
+  [
+    'joining by ID',
+    async (page: Page, roomId: string) => {
+      await page.goto('/', { waitUntil: 'networkidle' })
+      await page.getByLabel('Room ID').first().fill(roomId)
+      await page.getByRole('button', { name: 'Join room' }).first().click()
+    },
+  ],
+  [
+    'opening a room link',
+    async (page: Page, roomId: string) => void (await page.goto(`/room/${roomId}`)),
+  ],
+  [
+    'a refresh',
+    async (page: Page, roomId: string) => {
+      await page.goto(`/room/${roomId}`)
+      await expect(sendButton(page)).toBeEnabled()
+      await page.reload()
+    },
+  ],
+] as const) {
+  test(`after ${arrival}, typing works without a click`, async ({ page }) => {
+    const { roomId } = await (await page.request.post('/api/rooms')).json()
+    await arrive(page, roomId)
+    await expect(sendButton(page)).toBeEnabled()
+    await expect(input(page)).toBeFocused()
+    await page.keyboard.type('no click')
+    await page.keyboard.press('Enter')
+    await expect(chat(page)).toHaveText('Youno click')
+    // Ready for the next message
+    await expect(input(page)).toBeFocused()
+  })
+}
+
+test('the doodles are behind the messages, not behind text or the message box', async ({
+  page,
+}) => {
+  await createRoom(page)
+  expect(await behind(chat(page))).toBe('doodles')
+  expect(await behind(page.getByText('No messages yet.'))).toBe('plain')
+  await input(page).fill('hello')
+  await input(page).press('Enter')
+  expect(await behind(page.getByText('hello', { exact: true }))).toBe('plain')
+  // The line above the message box, because the box has a colour of its own
+  expect(await behind(page.getByRole('status'))).toBe('plain')
 })
 
 test('a blank message is not sent', async ({ page }) => {
@@ -174,6 +235,7 @@ test('an unknown room is closed, and a new one can be started there', async ({ p
   await page.goto('/room/0000000000', { waitUntil: 'networkidle' })
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
   await expect(input(page)).toBeHidden()
+  expect(await behind(page.getByRole('main'))).toBe('plain')
   await page.getByRole('button', { name: 'Create a new room' }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   await expect(page).not.toHaveURL('/room/0000000000')

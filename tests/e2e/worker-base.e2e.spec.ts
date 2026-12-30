@@ -51,9 +51,10 @@ test.describe('app shell', () => {
     expect(icon.headers()['content-type']).toContain('image/svg+xml')
   })
 
-  test('header, main and footer are separate landmarks', async ({ page }) => {
+  test('the homepage starts with the hero, and main and footer are separate landmarks', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('banner').getByRole('link', { name: 'OTC' })).toHaveAttribute('href', '/')
+    await expect(page.getByRole('banner')).toHaveCount(0)
+    await expect(page.getByRole('main').getByText('OTC', { exact: true })).toBeInViewport({ ratio: 1 })
     await expect(page.getByRole('main')).toHaveCount(1)
     await expect(page.getByRole('contentinfo')).toBeVisible()
   })
@@ -69,17 +70,6 @@ test.describe('app shell', () => {
       )
       .toBe(true)
   })
-
-  for (const [name, id] of [
-    ['Features', 'features'],
-    ['Use Cases', 'use-cases'],
-  ]) {
-    test(`the ${name} link jumps to its section`, async ({ page }) => {
-      await page.goto('/')
-      await page.getByRole('navigation').getByRole('link', { name }).click()
-      await expect(page.locator(`#${id}`)).toBeInViewport()
-    })
-  }
 
   for (const width of [320, 390, 768, 1024, 1280, 1920]) {
     test(`no sideways scroll at ${width}px`, async ({ page }) => {

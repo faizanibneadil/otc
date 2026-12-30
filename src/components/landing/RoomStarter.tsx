@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useHydrated, useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,6 +7,8 @@ import { parseRoomId } from '@/rooms/protocol'
 /** Create a new room, or join one with its ID. Both open `/room/<id>`. */
 export function RoomStarter() {
   const navigate = useNavigate()
+  // A press does nothing until the JavaScript has loaded, so the buttons look disabled until then
+  const hydrated = useHydrated()
   const inputId = useId()
   const errorId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -43,7 +45,12 @@ export function RoomStarter() {
   return (
     <div className="w-full max-w-2xl rounded-[2rem] bg-card p-3 text-left text-card-foreground shadow-xl shadow-black/15">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <Button size="xl" onClick={createRoom} disabled={creating}>
+        <Button
+          size="xl"
+          onClick={createRoom}
+          disabled={!hydrated || creating}
+          focusableWhenDisabled
+        >
           {creating ? 'Creating room…' : 'Create a new room'}
         </Button>
         <span className="text-center text-sm text-muted-foreground">or</span>
@@ -64,7 +71,7 @@ export function RoomStarter() {
             onChange={() => setJoinError(false)}
             className="room-id h-12 px-5 md:text-base"
           />
-          <Button type="submit" size="xl" variant="outline">
+          <Button type="submit" size="xl" variant="outline" disabled={!hydrated}>
             Join room
           </Button>
         </form>

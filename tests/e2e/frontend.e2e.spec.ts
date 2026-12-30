@@ -6,7 +6,7 @@ test('homepage hydrates without errors', async ({ page }) => {
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
 
   await page.goto('/')
-  await expect(page).toHaveTitle('OTC — One Time Chat')
+  await expect(page).toHaveTitle('Temporary Chat Rooms, No Sign-Up | OTC One Time Chat')
   await expect(page.locator('h1')).toHaveText('Start a chat that disappears')
   // the demo clock only follows the slider after hydration
   const slider = page.getByRole('slider', { name: 'Minutes since the last message' })

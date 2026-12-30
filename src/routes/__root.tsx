@@ -1,8 +1,9 @@
 import { createRootRoute, HeadContent, Link, Outlet, Scripts } from '@tanstack/react-router'
+import { SITE_URL } from '@/lib/site'
 import globalsCss from '@/styles/globals.css?url'
 
 export const Route = createRootRoute({
-  head: () => ({
+  head: ({ matches }) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -13,8 +14,17 @@ export const Route = createRootRoute({
         content:
           'Create a temporary chat room, share its ID and talk. No sign-up. The room closes after five minutes without a message.',
       },
+      // The preview card when a link to the site or to a room is shared
+      { property: 'og:site_name', content: 'One Time Chat' },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:image', content: `${SITE_URL}/og.png` },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:alt', content: 'OTC: temporary chat rooms, no sign-up' },
+      { name: 'twitter:card', content: 'summary_large_image' },
     ],
     links: [
+      { rel: 'canonical', href: SITE_URL + matches.at(-1)!.pathname },
       { rel: 'stylesheet', href: globalsCss },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
     ],

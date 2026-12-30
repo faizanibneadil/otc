@@ -1,0 +1,5 @@
+# /room/ is not blocked here: crawlers must be able to open a room page to see its noindex tag
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://otc.devslix.com/sitemap.xml

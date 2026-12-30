@@ -140,7 +140,7 @@ test('the tab title follows the page when leaving the 404 page', async ({ page }
   await page.goto('/missing', { waitUntil: 'networkidle' })
   await expect(page).toHaveTitle('Page not found | OTC')
   await page.getByRole('link', { name: 'Go home' }).click()
-  await expect(page).toHaveTitle('OTC — One Time Chat')
+  await expect(page).toHaveTitle('Temporary Chat Rooms, No Sign-Up | OTC One Time Chat')
 })
 
 for (const width of [390, 1280]) {
@@ -159,7 +159,7 @@ for (const width of [390, 1280]) {
 test('every section is in the HTML before any script runs', async ({ request }) => {
   const html = await (await request.get('/')).text()
   for (const text of [
-    '<title>OTC — One Time Chat</title>',
+    '<title>Temporary Chat Rooms, No Sign-Up | OTC One Time Chat</title>',
     'Create a new room',
     'Join room',
     'Five quiet minutes and the room closes',

@@ -26,6 +26,9 @@ export function Footer() {
           <Link to="/" onClick={() => window.scrollTo(0, 0)} className="py-2 hover:underline">
             Create or join a room
           </Link>
+          <Link to="/how-it-works" className="py-2 hover:underline">
+            How it works
+          </Link>
           <Link to="/terms" className="py-2 hover:underline">
             Terms
           </Link>

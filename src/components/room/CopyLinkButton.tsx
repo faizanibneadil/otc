@@ -1,18 +1,24 @@
 import { useHydrated } from '@tanstack/react-router'
-import { Check, Link } from 'lucide-react'
+import { Check, Link, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 
-const labels = { idle: 'Copy link', copied: 'Copied', failed: 'Copy failed' }
+const states = {
+  idle: { label: 'Copy link', Icon: Link },
+  copied: { label: 'Copied', Icon: Check },
+  failed: { label: 'Copy failed', Icon: X },
+}
 
 export function CopyLinkButton() {
-  const [state, setState] = useState<keyof typeof labels>('idle')
+  const [state, setState] = useState<keyof typeof states>('idle')
 
   useEffect(() => {
     if (state === 'idle') return
     const timer = setTimeout(() => setState('idle'), 2000)
     return () => clearTimeout(timer)
   }, [state])
+
+  const { label, Icon } = states[state]
 
   async function copy() {
     try {
@@ -25,9 +31,9 @@ export function CopyLinkButton() {
 
   return (
     <Button variant="outline" onClick={copy} disabled={!useHydrated()}>
-      {state === 'copied' ? <Check /> : <Link />}
+      <Icon />
       <span aria-live="polite" className="max-[24rem]:sr-only">
-        {labels[state]}
+        {label}
       </span>
     </Button>
   )

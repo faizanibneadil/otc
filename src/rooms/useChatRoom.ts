@@ -19,8 +19,13 @@ export function useChatRoom(roomId: string) {
   const [waitSeconds, setWaitSeconds] = useState(0)
 
   const sendRef = useRef<(text: string) => void>(undefined)
+  const askServerRef = useRef<() => void>(undefined)
   const ended = status === 'ended'
-  const end = useCallback(() => setStatus('ended'), [])
+  /**
+   * When the time is up, joins again to ask the room. Only its answer counts: after a locked phone or
+   * a lost network, `closesAt` can be older than messages that kept the room open.
+   */
+  const checkEnded = useCallback(() => askServerRef.current?.(), [])
 
   useEffect(() => {
     if (ended) return
@@ -29,7 +34,7 @@ export function useChatRoom(roomId: string) {
     url.protocol = url.protocol.replace('http', 'ws')
     let failures = 0
     let retryTimer: ReturnType<typeof setTimeout>
-    let waitTimer: ReturnType<typeof setTimeout>
+    let waitTimer: ReturnType<typeof setInterval>
     let disconnect: (() => void) | undefined
 
     function connect() {
@@ -51,12 +56,13 @@ export function useChatRoom(roomId: string) {
         socket.close()
       }
 
-      const reconnect = () => {
+      const reconnect = (delay = Math.min(1000 * 2 ** failures++, MAX_RETRY_DELAY)) => {
         disconnect?.()
+        askServerRef.current = undefined
         setStatus('connecting')
         giveBack(unconfirmed)
         unconfirmed = []
-        retryTimer = setTimeout(connect, Math.min(1000 * 2 ** failures++, MAX_RETRY_DELAY))
+        retryTimer = setTimeout(connect, delay)
       }
 
       sendRef.current = (text) => {
@@ -66,13 +72,14 @@ export function useChatRoom(roomId: string) {
         echoTimer = setTimeout(reconnect, ECHO_TIMEOUT)
       }
 
-      socket.onclose = ({ code }) => (code === ROOM_ENDED_CODE ? end() : reconnect())
+      socket.onclose = ({ code }) => (code === ROOM_ENDED_CODE ? setStatus('ended') : reconnect())
 
       socket.onmessage = ({ data }) => {
         const event = JSON.parse(data) as ServerEvent
         switch (event.type) {
           case 'welcome':
             failures = 0
+            askServerRef.current = () => reconnect(0)
             clockOffset = Date.now() - event.now
             ownId = event.senderId
             setSenderId(event.senderId)
@@ -92,8 +99,11 @@ export function useChatRoom(roomId: string) {
             confirm(event.text)
             giveBack([event.text])
             setWaitSeconds(Math.ceil(event.retryAfter / 1000))
-            clearTimeout(waitTimer)
-            waitTimer = setTimeout(() => setWaitSeconds(0), event.retryAfter)
+            clearInterval(waitTimer)
+            waitTimer = setInterval(
+              () => setWaitSeconds((seconds) => Math.max(0, seconds - 1)),
+              1000,
+            )
             break
         }
       }
@@ -108,10 +118,10 @@ export function useChatRoom(roomId: string) {
     retryTimer = setTimeout(connect)
     return () => {
       clearTimeout(retryTimer)
-      clearTimeout(waitTimer)
+      clearInterval(waitTimer)
       disconnect?.()
     }
-  }, [roomId, ended, end])
+  }, [roomId, ended])
 
   function send() {
     const text = draft.trim()
@@ -130,7 +140,7 @@ export function useChatRoom(roomId: string) {
     setDraft,
     waitSeconds,
     send,
-    end,
+    checkEnded,
   }
 }
 

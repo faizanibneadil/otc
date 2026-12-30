@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="184" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<g id="a"><path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></g>
+<g id="b"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/></g>
+<g id="c"><path d="M3 11 21 3l-6 18-4-7zM11 14l10-11"/></g>
+<g id="d"><path d="M6 3h12M6 21h12M7 3c0 5 10 7 10 18M17 3c0 5-10 7-10 18"/></g>
+<g id="e"><circle cx="12" cy="12" r="9"/><path d="M8 14c2 3 6 3 8 0M9 9v.5M15 9v.5"/></g>
+<g id="f"><path d="M5 21V11a7 7 0 0 1 14 0v10l-3-2-2 2-2-2-2 2-2-2z"/><path d="M10 11v.5M14 11v.5"/></g>
+<g id="g"><circle cx="8" cy="8" r="5"/><path d="m12 12 8 8M17 17l2-2"/></g>
+<g id="h"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 3 0-1 1-3 3-3 5 0 7 8-3 15z"/></g>
+<g id="i"><path d="M9 15l6-6M11 7l2-2a4 4 0 0 1 6 6l-2 2M13 17l-2 2a4 4 0 0 1-6-6l2-2"/></g>
+<g id="j"><path d="M13 2 5 14h6l-1 8 8-12h-6z"/></g>
+<g id="k"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 19h2"/></g>
+<g id="l"><path d="M9 4 7 20M17 4l-2 16M4 9h16M4 15h16"/></g>
+<g id="m"><path d="M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 11h2a2 2 0 0 1 0 5h-2M9 3v3M13 3v3"/></g>
+<g id="n"><path d="M12 3l2.5 6 6.5.5-5 4 1.5 6.5-5.5-3.5-5.5 3.5L8 13.5l-5-4L9.5 9z"/></g>
+<g id="o"><path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 10-1 4.5 4.5 0 0 1 0 9z"/></g>
+<g id="p"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-8 12-8 12 0M15 15c4-1 7 1 7 5"/></g>
+</defs>
+<use href="#a" transform="translate(6 11) rotate(20 12 12) scale(1.25)"/>
+<use href="#b" transform="translate(58 6) rotate(8 12 12) scale(1)"/>
+<use href="#c" transform="translate(98 8) rotate(-18 12 12) scale(1.1)"/>
+<use href="#d" transform="translate(153 9) rotate(8 12 12) scale(1.25)"/>
+<use href="#e" transform="translate(197 6) rotate(20 12 12) scale(1)"/>
+<use href="#f" transform="translate(248 10) rotate(-12 12 12) scale(1.1)"/>
+<use href="#g" transform="translate(291 8) rotate(14 12 12) scale(1.25)"/>
+<use href="#h" transform="translate(345 8) rotate(-12 12 12) scale(1)"/>
+<use href="#i" transform="translate(29 55) rotate(-12 12 12) scale(1)"/>
+<use href="#j" transform="translate(79 55) rotate(14 12 12) scale(1.25)"/>
+<use href="#k" transform="translate(125 54) rotate(20 12 12) scale(1)"/>
+<use href="#l" transform="translate(174 52) rotate(-6 12 12) scale(1.1)"/>
+<use href="#m" transform="translate(220 54) rotate(-6 12 12) scale(1)"/>
+<use href="#n" transform="translate(270 52) rotate(14 12 12) scale(1.25)"/>
+<use href="#o" transform="translate(319 53) rotate(-6 12 12) scale(1.1)"/>
+<use href="#p" transform="translate(369 57) rotate(-12 12 12) scale(1.1)"/>
+<use href="#p" transform="translate(-15 57) rotate(-12 12 12) scale(1.1)"/>
+<use href="#g" transform="translate(9 100) rotate(-18 12 12) scale(1.1)"/>
+<use href="#e" transform="translate(50 103) rotate(8 12 12) scale(1)"/>
+<use href="#h" transform="translate(104 103) rotate(8 12 12) scale(1.25)"/>
+<use href="#f" transform="translate(146 105) rotate(-18 12 12) scale(1.25)"/>
+<use href="#c" transform="translate(197 99) rotate(-12 12 12) scale(1.1)"/>
+<use href="#a" transform="translate(247 106) rotate(-6 12 12) scale(1.25)"/>
+<use href="#d" transform="translate(297 99) rotate(14 12 12) scale(1.25)"/>
+<use href="#b" transform="translate(343 102) rotate(-18 12 12) scale(1.1)"/>
+<use href="#n" transform="translate(29 149) rotate(14 12 12) scale(1.25)"/>
+<use href="#p" transform="translate(76 149) rotate(-6 12 12) scale(1.25)"/>
+<use href="#m" transform="translate(130 145) rotate(-6 12 12) scale(1.25)"/>
+<use href="#o" transform="translate(174 146) rotate(-18 12 12) scale(1.25)"/>
+<use href="#j" transform="translate(220 148) rotate(8 12 12) scale(1)"/>
+<use href="#l" transform="translate(266 145) rotate(14 12 12) scale(1.25)"/>
+<use href="#i" transform="translate(320 144) rotate(-12 12 12) scale(1.25)"/>
+<use href="#k" transform="translate(367 148) rotate(8 12 12) scale(1.25)"/>
+<use href="#k" transform="translate(-17 148) rotate(8 12 12) scale(1.25)"/>
+<path stroke-width="3" d="M97 36v.01M192 6v.01M287 7v.01M4 5v.01M68 69v.01M164 68v.01M259 68v.01M358 67v.01M89 133v.01M185 102v.01M286 120v.01M382 99v.01M68 163v.01M169 159v.01M259 178v.01M359 174v.01"/>
+</svg>

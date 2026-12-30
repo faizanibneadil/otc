@@ -1,4 +1,32 @@
-import { expect, test } from '@playwright/test'
+import { type Browser, expect, type Page, test } from '@playwright/test'
+
+// One IP address may create only 10 rooms a minute, so every test gets its own
+test.beforeEach(async ({ context }) => {
+  const byte = () => Math.floor(Math.random() * 256)
+  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': `10.${byte()}.${byte()}.${byte()}` })
+})
+
+const input = (page: Page) => page.getByLabel('Message', { exact: true })
+const sendButton = (page: Page) => page.getByRole('button', { name: 'Send' })
+const chat = (page: Page) => page.getByRole('log')
+
+/** Creates a room from the landing page. Returns its ID once the chat is open. */
+async function createRoom(page: Page) {
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await expect(page.getByText('1 person')).toBeVisible()
+  return new URL(page.url()).pathname.replace('/room/', '')
+}
+
+/** A separate browser profile that joins from the landing page. `typed` is a room ID or link. */
+async function joinRoom(browser: Browser, typed: string) {
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.getByLabel('Room ID').first().fill(typed)
+  await page.getByRole('button', { name: 'Join room' }).first().click()
+  await expect(sendButton(page)).toBeEnabled()
+  return page
+}
 
 test('two people chat in a room, and own messages stay own after a refresh', async ({
   page,
@@ -19,3 +47,184 @@ test('two people chat in a room, and own messages stay own after a refresh', asy
   await page.reload()
   await expect(page.getByRole('log')).toHaveText('Youhello')
 })
+
+test('three browsers create, join by ID and by link, and chat', async ({ page, browser }) => {
+  const roomId = await createRoom(page)
+  const byId = await joinRoom(browser, roomId)
+  const byLink = await joinRoom(browser, page.url())
+  const everyone = [page, byId, byLink]
+  for (const person of everyone) {
+    await expect(person).toHaveURL(`/room/${roomId}`)
+    await expect(person.getByText('3 people')).toBeVisible()
+  }
+
+  await input(page).fill('sent with the button')
+  await sendButton(page).click()
+  await expect(input(page)).toHaveValue('')
+  await expect(chat(byId)).toContainText('sent with the button')
+  await input(byId).fill('sent with Enter')
+  await input(byId).press('Enter')
+  await expect(input(byId)).toHaveValue('')
+
+  const guest = 'Guest [0-9A-F]{4}'
+  const first = 'sent with the button'
+  const second = 'sent with Enter'
+  await expect(chat(page)).toHaveText(new RegExp(`^You${first}${guest}${second}$`))
+  await expect(chat(byId)).toHaveText(new RegExp(`^${guest}${first}You${second}$`))
+  await expect(chat(byLink)).toHaveText(new RegExp(`^${guest}${first}${guest}${second}$`))
+
+  await byLink.context().close()
+  for (const person of [page, byId]) await expect(person.getByText('2 people')).toBeVisible()
+})
+
+test('a blank message is not sent', async ({ page }) => {
+  await createRoom(page)
+  await input(page).fill('   ')
+  await input(page).press('Enter')
+  await sendButton(page).click()
+  await input(page).fill('real')
+  await input(page).press('Enter')
+  await expect(chat(page)).toHaveText('Youreal')
+})
+
+test("a refresh keeps everyone's side of the chat and the people count", async ({
+  page,
+  browser,
+}) => {
+  const friend = await joinRoom(browser, await createRoom(page))
+  await input(page).fill('mine')
+  await input(page).press('Enter')
+  await expect(chat(friend)).toContainText('mine')
+  await input(friend).fill('theirs')
+  await input(friend).press('Enter')
+  await expect(chat(page)).toContainText('theirs')
+
+  await page.reload()
+  await expect(chat(page)).toHaveText(/^YoumineGuest [0-9A-F]{4}theirs$/)
+  await input(page).fill('still mine')
+  await input(page).press('Enter')
+  await expect(chat(page)).toHaveText(/theirsYoustill mine$/)
+  for (const person of [page, friend]) await expect(person.getByText('2 people')).toBeVisible()
+})
+
+test('Copy link copies a link that opens the room', async ({ page, context, browser }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const roomId = await createRoom(page)
+  // What a shared link can pick up on the way is left out of the copy
+  await page.goto(`/room/${roomId}?utm_source=whatsapp`, { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  expect(link).toBe(`${new URL(page.url()).origin}/room/${roomId}`)
+  const friend = await (await browser.newContext()).newPage()
+  await friend.goto(link)
+  await expect(page.getByText('2 people')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible()
+})
+
+test('Copy link says so when the browser refuses', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))
+  })
+  await createRoom(page)
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.getByRole('button', { name: 'Copy failed' })).toBeVisible()
+})
+
+test('sending too fast gives the message back until the wait is over', async ({
+  page,
+  browser,
+}) => {
+  const friend = await joinRoom(browser, await createRoom(page))
+  // The room allows 10 messages in 10 seconds
+  for (let n = 1; n <= 11; n++) {
+    await input(page).fill(`message ${n}.`)
+    await input(page).press('Enter')
+  }
+  await expect(page.getByText(/^You're sending too fast\. Try again in \d+ sec\.$/)).toBeVisible()
+  await expect(input(page)).toHaveValue('message 11.')
+  await expect(sendButton(page)).toBeDisabled()
+  await input(page).press('Enter')
+  await expect(input(page)).toHaveValue('message 11.')
+  await expect(chat(friend)).toContainText('message 10.')
+  for (const person of [page, friend]) await expect(chat(person)).not.toContainText('message 11.')
+
+  await expect(sendButton(page)).toBeEnabled({ timeout: 12_000 })
+  await expect(page.getByText("You're sending too fast")).toBeHidden()
+  await sendButton(page).click()
+  for (const person of [page, friend]) await expect(chat(person)).toContainText('message 11.')
+})
+
+test('an unknown room is closed, and a new one can be started there', async ({ page }) => {
+  await page.goto('/room/0000000000', { waitUntil: 'networkidle' })
+  await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
+  await expect(input(page)).toBeHidden()
+  await page.getByRole('button', { name: 'Create a new room' }).click()
+  await expect(page.getByText('1 person')).toBeVisible()
+  await expect(page).not.toHaveURL('/room/0000000000')
+})
+
+test('a link that is not a room ID gets the 404 page', async ({ page }) => {
+  const response = await page.goto('/room/hello')
+  expect(response?.status()).toBe(404)
+  await expect(page).toHaveTitle('Page not found | OTC')
+})
+
+test('the screen closes by itself when the time runs out', async ({ page }) => {
+  await page.clock.install()
+  await createRoom(page)
+  await expect(page.getByText(/^Closes in [45]:\d\d$/)).toBeVisible()
+  await page.clock.runFor('04:50')
+  await expect(page.getByText(/^Closes in 0:\d\d$/)).toBeVisible()
+  await page.clock.runFor('00:15')
+  await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
+})
+
+test('a room that ends during the chat closes the screen and is not joined again', async ({
+  page,
+}) => {
+  let joins = 0
+  let endRoom = () => {}
+  await page.routeWebSocket('**/api/rooms/*', (socket) => {
+    joins++
+    socket.connectToServer()
+    endRoom = () => void socket.close({ code: 4404, reason: 'Room ended' })
+  })
+  await createRoom(page)
+  endRoom()
+  await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
+  // A reconnect would come after 1 second
+  await page.waitForTimeout(1500)
+  expect(joins).toBe(1)
+})
+
+// 1024 and 1280 are where the slots move beside the chat and get wider
+for (const width of [390, 1024, 1280]) {
+  test(`empty ad slots stay invisible and load nothing at ${width}px`, async ({
+    page,
+    baseURL,
+  }) => {
+    const thirdParty: string[] = []
+    page.on('request', (request) => {
+      const { protocol, origin } = new URL(request.url())
+      if (protocol.startsWith('http') && origin !== baseURL) thirdParty.push(request.url())
+    })
+    await page.setViewportSize({ width, height: 800 })
+    await createRoom(page)
+    await input(page).fill('hello')
+    await input(page).press('Enter')
+    await expect(chat(page)).toHaveText('Youhello')
+
+    const slots = page.locator('aside[aria-label="Advertisement"]')
+    await expect(slots).toHaveCount(3)
+    for (const slot of await slots.all()) {
+      await expect(slot).toBeEmpty()
+      await expect(slot).toBeHidden()
+    }
+    // AdSense bans chat pages, so its script must never be here
+    await expect(page.locator('script[src*="googlesyndication"], ins.adsbygoogle')).toHaveCount(0)
+    await page.waitForLoadState('networkidle')
+    expect(thirdParty).toEqual([])
+  })
+}

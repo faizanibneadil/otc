@@ -79,6 +79,38 @@ for (const { path, link, title, sections, other } of pages) {
   })
 }
 
+for (const [name, title] of [
+  ['Terms', 'Terms and Conditions'],
+  ['Privacy Policy', 'Privacy Policy'],
+]) {
+  test(`${name} opens from a room on a phone without leaving the chat`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const { roomId } = await (await request.post('/api/rooms')).json()
+    await page.goto(`/room/${roomId}`)
+    await expect(page.getByText('1 person')).toBeAttached()
+    await page.getByLabel('Message', { exact: true }).fill('half a message')
+
+    const link = page.getByRole('main').getByRole('link', { name })
+    await expect(link).toBeInViewport({ ratio: 1 })
+    const opened = page.waitForEvent('popup')
+    await link.click()
+    await expect(await opened).toHaveTitle(`${title} | OTC`)
+    await expect(page).toHaveURL(`/room/${roomId}`)
+    await expect(page.getByLabel('Message', { exact: true })).toHaveValue('half a message')
+  })
+
+  test(`${name} opens from a closed room`, async ({ page }) => {
+    await page.goto('/room/zzzzzzzzzz')
+    await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
+    const opened = page.waitForEvent('popup')
+    await page.getByRole('main').getByRole('link', { name }).click()
+    await expect(await opened).toHaveTitle(`${title} | OTC`)
+  })
+}
+
 // If this fails, the Privacy Policy has to change together with the code.
 test('the browser stores only the room key and scroll positions', async ({
   page,

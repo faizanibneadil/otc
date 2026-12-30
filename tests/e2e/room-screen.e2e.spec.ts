@@ -133,17 +133,15 @@ for (const [arrival, arrive] of [
   })
 }
 
-test('the doodles are behind the messages, not behind text or the message box', async ({
-  page,
-}) => {
+test('the doodles are behind the messages and around the message box', async ({ page }) => {
   await createRoom(page)
   expect(await behind(chat(page))).toBe('doodles')
   expect(await behind(page.getByText('No messages yet.'))).toBe('plain')
   await input(page).fill('hello')
   await input(page).press('Enter')
   expect(await behind(page.getByText('hello', { exact: true }))).toBe('plain')
-  // The line above the message box, because the box has a colour of its own
-  expect(await behind(page.getByRole('status'))).toBe('plain')
+  expect(await behind(page.getByRole('status'))).toBe('doodles')
+  expect(await behind(input(page))).toBe('plain')
 })
 
 test('everyone has their own name, and the others see that same name', async ({

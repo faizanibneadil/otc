@@ -1,6 +1,6 @@
 # OTC — One Time Chat
 
-Temporary chat rooms. React + Vite + shadcn, running on Cloudflare Workers.
+Temporary chat rooms. TanStack Start (React + Vite) and shadcn, running on Cloudflare Workers.
 
 ```sh
 pnpm install
@@ -11,6 +11,5 @@ pnpm lint
 pnpm test:e2e   # needs a Playwright Chromium
 ```
 
-- `src/`: the React app
-- `worker/`: the Worker, which handles `/api/*`
-- `cloudflare.config.ts`: Worker name, routing and bindings
+- `src/routes/`: pages and API routes
+- `cloudflare.config.ts`: Worker name, entrypoint and bindings

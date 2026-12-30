@@ -1,0 +1,72 @@
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { LegalPage, LegalSection } from '@/components/LegalPage'
+
+export const Route = createFileRoute('/anonymous-chat-room')({
+  head: () => ({
+    meta: [
+      { title: 'Anonymous Chat Room, No Registration | OTC' },
+      {
+        name: 'description',
+        content:
+          'Open a private, anonymous chat room for people you invite. No registration, name or email. See what others in the room and the site can see about you.',
+      },
+    ],
+  }),
+  component: AnonymousChatRoomPage,
+})
+
+function AnonymousChatRoomPage() {
+  return (
+    <LegalPage
+      title="Anonymous chat room"
+      intro="Open a room for the people you choose and talk without a name, an email address or an account."
+    >
+      <LegalSection title="What the others in the room see">
+        <p>
+          Your messages appear under a label such as &ldquo;Guest 9358&rdquo;. The label stays the
+          same while your tab is open, so people can follow who said what. In a different room you
+          get a different one. There is also a count of how many people are in the room, without a
+          list.
+        </p>
+        <p>
+          Nobody in the room sees your IP address, your location or your device. What you write can
+          still give you away, so leave out names and places if you want to stay anonymous.
+        </p>
+      </LegalSection>
+      <LegalSection title="What the website can see">
+        <p>
+          Anonymous does not mean invisible. Like most websites, ours handles your IP address, and
+          the server logs keep it for up to 7 days. We use it to limit spam and to find faults. The{' '}
+          <Link to="/privacy">Privacy Policy</Link> lists everything we handle. If you need
+          protection from a government or an employer, use a tool that is built for that.
+        </p>
+      </LegalSection>
+      <LegalSection title="You choose who is in the room">
+        <p>
+          OTC does not match you with strangers, and there is no public list of rooms. A room has a
+          random ID, and people get in because someone gave them that ID or the link. Anyone who has
+          it can pass it on, so watch the people count if the conversation is private.
+        </p>
+      </LegalSection>
+      <LegalSection title="When anonymous questions help">
+        <p>
+          In a class, a workshop or a team meeting, some people only ask when their name is not on
+          the question. Create a room, put its ID on the screen, and let everyone write from their
+          own phone. Nobody has to install or register anything first.
+        </p>
+        <p>
+          The room closes one hour after you create it, or earlier if nobody writes for five
+          minutes. For a longer session, open a second room at the break. Copy the questions you
+          want to keep before the room closes.
+        </p>
+      </LegalSection>
+      <LegalSection title="What is not allowed">
+        <p>
+          Being anonymous is not a licence to threaten or harass people. The{' '}
+          <Link to="/terms">Terms</Link> say what is not allowed.{' '}
+          <Link to="/">Create an anonymous room</Link> when you are ready.
+        </p>
+      </LegalSection>
+    </LegalPage>
+  )
+}

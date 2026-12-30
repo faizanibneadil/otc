@@ -54,7 +54,17 @@ test('the sitemap lists every page at its final address, and no rooms', async ({
   expect(response.status()).toBe(200)
   const urls = [...(await response.text()).matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, url]) => url)
   expect(urls.toSorted()).toEqual(
-    ['/', '/how-it-works', '/privacy', '/terms'].map((path) => SITE + path),
+    [
+      '/',
+      '/anonymous-chat-room',
+      '/chat-without-phone-number',
+      '/disappearing-messages',
+      '/group-chat-without-app',
+      '/how-it-works',
+      '/privacy',
+      '/send-text-from-phone-to-pc',
+      '/terms',
+    ].map((path) => SITE + path),
   )
 
   for (const url of urls) {

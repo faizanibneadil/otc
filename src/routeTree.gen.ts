@@ -10,8 +10,13 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AnonymousChatRoomRouteImport } from './routes/anonymous-chat-room'
+import { Route as ChatWithoutPhoneNumberRouteImport } from './routes/chat-without-phone-number'
+import { Route as DisappearingMessagesRouteImport } from './routes/disappearing-messages'
+import { Route as GroupChatWithoutAppRouteImport } from './routes/group-chat-without-app'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SendTextFromPhoneToPcRouteImport } from './routes/send-text-from-phone-to-pc'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as RoomRoomIdRouteImport } from './routes/room/$roomId'
 import { Route as ApiRoomsIndexRouteImport } from './routes/api/rooms/index'
@@ -22,6 +27,26 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnonymousChatRoomRoute = AnonymousChatRoomRouteImport.update({
+  id: '/anonymous-chat-room',
+  path: '/anonymous-chat-room',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatWithoutPhoneNumberRoute = ChatWithoutPhoneNumberRouteImport.update({
+  id: '/chat-without-phone-number',
+  path: '/chat-without-phone-number',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisappearingMessagesRoute = DisappearingMessagesRouteImport.update({
+  id: '/disappearing-messages',
+  path: '/disappearing-messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GroupChatWithoutAppRoute = GroupChatWithoutAppRouteImport.update({
+  id: '/group-chat-without-app',
+  path: '/group-chat-without-app',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
   id: '/how-it-works',
   path: '/how-it-works',
@@ -30,6 +55,11 @@ const HowItWorksRoute = HowItWorksRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SendTextFromPhoneToPcRoute = SendTextFromPhoneToPcRouteImport.update({
+  id: '/send-text-from-phone-to-pc',
+  path: '/send-text-from-phone-to-pc',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -55,8 +85,13 @@ const ApiRoomsRoomIdRoute = ApiRoomsRoomIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/anonymous-chat-room': typeof AnonymousChatRoomRoute
+  '/chat-without-phone-number': typeof ChatWithoutPhoneNumberRoute
+  '/disappearing-messages': typeof DisappearingMessagesRoute
+  '/group-chat-without-app': typeof GroupChatWithoutAppRoute
   '/how-it-works': typeof HowItWorksRoute
   '/privacy': typeof PrivacyRoute
+  '/send-text-from-phone-to-pc': typeof SendTextFromPhoneToPcRoute
   '/terms': typeof TermsRoute
   '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
@@ -64,8 +99,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/anonymous-chat-room': typeof AnonymousChatRoomRoute
+  '/chat-without-phone-number': typeof ChatWithoutPhoneNumberRoute
+  '/disappearing-messages': typeof DisappearingMessagesRoute
+  '/group-chat-without-app': typeof GroupChatWithoutAppRoute
   '/how-it-works': typeof HowItWorksRoute
   '/privacy': typeof PrivacyRoute
+  '/send-text-from-phone-to-pc': typeof SendTextFromPhoneToPcRoute
   '/terms': typeof TermsRoute
   '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
@@ -74,8 +114,13 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/anonymous-chat-room': typeof AnonymousChatRoomRoute
+  '/chat-without-phone-number': typeof ChatWithoutPhoneNumberRoute
+  '/disappearing-messages': typeof DisappearingMessagesRoute
+  '/group-chat-without-app': typeof GroupChatWithoutAppRoute
   '/how-it-works': typeof HowItWorksRoute
   '/privacy': typeof PrivacyRoute
+  '/send-text-from-phone-to-pc': typeof SendTextFromPhoneToPcRoute
   '/terms': typeof TermsRoute
   '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
@@ -85,8 +130,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/anonymous-chat-room'
+    | '/chat-without-phone-number'
+    | '/disappearing-messages'
+    | '/group-chat-without-app'
     | '/how-it-works'
     | '/privacy'
+    | '/send-text-from-phone-to-pc'
     | '/terms'
     | '/room/$roomId'
     | '/api/rooms/$roomId'
@@ -94,8 +144,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/anonymous-chat-room'
+    | '/chat-without-phone-number'
+    | '/disappearing-messages'
+    | '/group-chat-without-app'
     | '/how-it-works'
     | '/privacy'
+    | '/send-text-from-phone-to-pc'
     | '/terms'
     | '/room/$roomId'
     | '/api/rooms/$roomId'
@@ -103,8 +158,13 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/anonymous-chat-room'
+    | '/chat-without-phone-number'
+    | '/disappearing-messages'
+    | '/group-chat-without-app'
     | '/how-it-works'
     | '/privacy'
+    | '/send-text-from-phone-to-pc'
     | '/terms'
     | '/room/$roomId'
     | '/api/rooms/$roomId'
@@ -113,8 +173,13 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnonymousChatRoomRoute: typeof AnonymousChatRoomRoute
+  ChatWithoutPhoneNumberRoute: typeof ChatWithoutPhoneNumberRoute
+  DisappearingMessagesRoute: typeof DisappearingMessagesRoute
+  GroupChatWithoutAppRoute: typeof GroupChatWithoutAppRoute
   HowItWorksRoute: typeof HowItWorksRoute
   PrivacyRoute: typeof PrivacyRoute
+  SendTextFromPhoneToPcRoute: typeof SendTextFromPhoneToPcRoute
   TermsRoute: typeof TermsRoute
   RoomRoomIdRoute: typeof RoomRoomIdRoute
   ApiRoomsRoomIdRoute: typeof ApiRoomsRoomIdRoute
@@ -130,6 +195,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/anonymous-chat-room': {
+      id: '/anonymous-chat-room'
+      path: '/anonymous-chat-room'
+      fullPath: '/anonymous-chat-room'
+      preLoaderRoute: typeof AnonymousChatRoomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat-without-phone-number': {
+      id: '/chat-without-phone-number'
+      path: '/chat-without-phone-number'
+      fullPath: '/chat-without-phone-number'
+      preLoaderRoute: typeof ChatWithoutPhoneNumberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disappearing-messages': {
+      id: '/disappearing-messages'
+      path: '/disappearing-messages'
+      fullPath: '/disappearing-messages'
+      preLoaderRoute: typeof DisappearingMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/group-chat-without-app': {
+      id: '/group-chat-without-app'
+      path: '/group-chat-without-app'
+      fullPath: '/group-chat-without-app'
+      preLoaderRoute: typeof GroupChatWithoutAppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/how-it-works': {
       id: '/how-it-works'
       path: '/how-it-works'
@@ -142,6 +235,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/send-text-from-phone-to-pc': {
+      id: '/send-text-from-phone-to-pc'
+      path: '/send-text-from-phone-to-pc'
+      fullPath: '/send-text-from-phone-to-pc'
+      preLoaderRoute: typeof SendTextFromPhoneToPcRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -177,8 +277,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnonymousChatRoomRoute: AnonymousChatRoomRoute,
+  ChatWithoutPhoneNumberRoute: ChatWithoutPhoneNumberRoute,
+  DisappearingMessagesRoute: DisappearingMessagesRoute,
+  GroupChatWithoutAppRoute: GroupChatWithoutAppRoute,
   HowItWorksRoute: HowItWorksRoute,
   PrivacyRoute: PrivacyRoute,
+  SendTextFromPhoneToPcRoute: SendTextFromPhoneToPcRoute,
   TermsRoute: TermsRoute,
   RoomRoomIdRoute: RoomRoomIdRoute,
   ApiRoomsRoomIdRoute: ApiRoomsRoomIdRoute,

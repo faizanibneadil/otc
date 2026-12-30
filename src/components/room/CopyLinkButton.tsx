@@ -1,3 +1,4 @@
+import { useHydrated } from '@tanstack/react-router'
 import { Check, Link } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -23,7 +24,7 @@ export function CopyLinkButton() {
   }
 
   return (
-    <Button variant="outline" onClick={copy}>
+    <Button variant="outline" onClick={copy} disabled={!useHydrated()}>
       {state === 'copied' ? <Check /> : <Link />}
       <span aria-live="polite" className="max-[24rem]:sr-only">
         {labels[state]}

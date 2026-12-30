@@ -67,7 +67,7 @@ export function Room({ roomId }: { roomId: string }) {
             tabIndex={0}
             aria-label="Messages"
             role="region"
-            className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset sm:px-6"
+            className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset sm:px-6"
           >
             {senderId && <MessageList messages={room.messages} ownId={senderId} />}
           </div>
@@ -93,6 +93,9 @@ export function Room({ roomId }: { roomId: string }) {
                 type="submit"
                 size="xl"
                 disabled={!canSend}
+                // Keeps keyboard focus on Send while it waits. Not before the first connection:
+                // until then only a really disabled button stops Enter from reloading the page.
+                focusableWhenDisabled={senderId !== undefined}
                 // Keeps the input focused, so a phone's keyboard stays open
                 onMouseDown={(event) => event.preventDefault()}
               >

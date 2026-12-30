@@ -124,7 +124,7 @@ for (const [width, height] of [
   [320, 568],
   [390, 664],
   // too low for one screen, so here only the kept space stops the page from moving
-  [667, 375],
+  [320, 480],
   [844, 390],
   [1366, 625],
 ] as const) {
@@ -190,23 +190,35 @@ for (const [width, height] of [
   })
 }
 
-test('in a room, the button makes way for a phone keyboard and comes back', async ({
-  page,
-  request,
-}) => {
-  await page.setViewportSize({ width: 390, height: 664 })
-  await page.goto(`/room/${await newRoom(request)}`)
-  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
+test('a very low screen gets a landing page without the button', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 385 })
+  await open(page)
   await offerInstall(page)
-  for (const [height, visible] of [
-    [481, true],
-    [480, false],
-    [664, true],
-  ] as const) {
-    await page.setViewportSize({ width: 390, height })
-    await expect(installButton(page)).toBeVisible({ visible })
-  }
+  await expect(installButton(page)).toBeVisible()
+  await page.setViewportSize({ width: 667, height: 384 })
+  await expect(installButton(page)).toBeHidden()
 })
+
+for (const [device, hasTouch, sizes] of [
+  // 412x539 is an Android phone with its keyboard open
+  ['a touch screen', true, { '412x839': true, '412x539': false, '360x560': true, '375x553': true }],
+  ['a mouse', false, { '412x839': true, '412x539': true, '412x481': true, '412x480': false }],
+] as const) {
+  test.describe(`with ${device}`, () => {
+    test.use({ hasTouch })
+
+    test('the button in a room makes way when little height is left', async ({ page, request }) => {
+      await page.goto(`/room/${await newRoom(request)}`)
+      await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
+      await offerInstall(page)
+      for (const [size, visible] of Object.entries(sizes)) {
+        const [width, height] = size.split('x').map(Number)
+        await page.setViewportSize({ width, height })
+        await expect(installButton(page), size).toBeVisible({ visible })
+      }
+    })
+  })
+}
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
@@ -246,7 +258,7 @@ test.describe('on an iPhone', () => {
   })
 
   test('steps that do not fit on the screen open at their start', async ({ page }) => {
-    await page.setViewportSize({ width: 568, height: 260 })
+    await page.setViewportSize({ width: 320, height: 400 })
     await open(page)
     await installButton(page).click()
     const title = page.getByRole('heading', { name: 'Add OTC to your Home Screen' })

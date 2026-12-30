@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useState } from "react"
 
 // Ye sirf landing page ke liye illustration he — real data nahi,

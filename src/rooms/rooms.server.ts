@@ -1,0 +1,22 @@
+import { exports } from 'cloudflare:workers'
+
+// 32 characters that are hard to mix up when read aloud or typed (no i, l, o, u)
+const ID_ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz'
+const ID_LENGTH = 10
+
+export async function createRoom() {
+  const roomId = generateRoomId()
+  await getRoom(roomId).create()
+  return roomId
+}
+
+export function getRoom(roomId: string) {
+  // Phone keyboards like to capitalise the first letter
+  return exports.ChatRoom.getByName(roomId.toLowerCase())
+}
+
+/** The ID is the only key to a room, so it must be impossible to guess (50 random bits). */
+function generateRoomId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH))
+  return Array.from(bytes, (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join('')
+}

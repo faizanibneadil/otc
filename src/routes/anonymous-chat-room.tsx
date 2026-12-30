@@ -19,14 +19,14 @@ function AnonymousChatRoomPage() {
   return (
     <LegalPage
       title="Anonymous chat room"
-      intro="Open a room for the people you choose and talk without a name, an email address or an account."
+      intro="Open a room for the people you choose and talk without giving a name, an email address or an account."
     >
       <LegalSection title="What the others in the room see">
         <p>
-          Your messages appear under a label such as &ldquo;Guest 9358&rdquo;. The label stays the
-          same while your tab is open, so people can follow who said what. In a different room you
-          get a different one. There is also a count of how many people are in the room, without a
-          list.
+          Your messages appear under a random name such as &ldquo;Sleepy Panda&rdquo;. The room
+          picks it, and nobody else in the room has the same one. It stays the same while your tab
+          is open, so people can follow who said what. In a different room you get a new one. There
+          is also a count of how many people are in the room, without a list.
         </p>
         <p>
           Nobody in the room sees your IP address, your location or your device. What you write can

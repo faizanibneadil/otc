@@ -32,9 +32,11 @@ function PrivacyPage() {
 
       <LegalSection title="What you write in a room">
         <p>
-          A room stores the text of each message, the time it was sent and a random-looking code for
-          its sender. The code is how the room tells people apart, for example as &ldquo;Guest
-          9358&rdquo;. It is not linked to a name, an email address or a phone number.
+          A room gives everyone who joins a random-looking code and a random name, such as
+          &ldquo;Sleepy Panda&rdquo;, and stores both. They are how the room and the people in it
+          tell each other apart. They are not linked to your real name, an email address or a phone
+          number. For each message, the room stores its text, the time it was sent, and the code and
+          random name of its sender.
         </p>
         <p>
           Anyone who has the room ID or link can read the messages, including people who join later,
@@ -45,9 +47,9 @@ function PrivacyPage() {
         <p>
           A room closes five minutes after its last message, or five minutes after it was created if
           nobody writes. It always closes one hour after it was created. The room then deletes its
-          messages and its ID stops working. Our hosting provider, Cloudflare, keeps a recovery
-          history of the storage for up to 30 days, so deleted messages may remain recoverable for
-          that time.
+          messages and names, and its ID stops working. Our hosting provider, Cloudflare, keeps a
+          recovery history of the storage for up to 30 days, so deleted messages and names may
+          remain recoverable for that time.
         </p>
       </LegalSection>
 

@@ -7,6 +7,8 @@ export default defineConfig({
     entrypoint,
     compatibilityDate: '2026-12-17',
     domains: ['otc.devslix.com'],
+    // Gives every branch its own workers.dev address. Without this, `domains` turns them off.
+    previewUrls: true,
     observability: { enabled: true },
     env: {
       // All are per IP address. Kept loose because everyone on one WiFi or mobile network can share one.

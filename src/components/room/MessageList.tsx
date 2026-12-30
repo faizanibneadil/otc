@@ -13,7 +13,7 @@ export const MessageList = memo(function MessageList({ messages, ownId }: Messag
           No messages yet. Copy the room link and send it to the people you want here.
         </p>
       )}
-      {messages.map(({ id, senderId, text }, index) => {
+      {messages.map(({ id, senderId, senderName, text }, index) => {
         const mine = senderId === ownId
         const startsRun = senderId !== messages[index - 1]?.senderId
         return (
@@ -27,7 +27,7 @@ export const MessageList = memo(function MessageList({ messages, ownId }: Messag
           >
             {startsRun && (
               <span className={cn('px-4 text-xs text-muted-foreground', mine && 'sr-only')}>
-                {mine ? 'You' : `Guest ${senderId.slice(0, 4).toUpperCase()}`}
+                {mine ? 'You' : senderName}
               </span>
             )}
             <p

@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { type Connection, type ConnectionContext, Server, type WSMessage } from 'partyserver'
+import { randomName } from '@/rooms/names.server'
 import { isWithinLimit, networkOf } from '@/rooms/network.server'
 import {
   type ChatMessage,
@@ -22,8 +23,8 @@ const SENDER_LIMIT = 10
 const NETWORK_LIMIT = 50
 const ROOM_LIMIT = 100
 
-type Participant = { senderId: string; network?: string }
-type Send = Participant & { sentAt: number }
+type Participant = { senderId: string; name: string; network?: string }
+type Send = Omit<Participant, 'name'> & { sentAt: number }
 
 /**
  * One chat room. It exists from `create()` until its alarm fires, which deletes everything:
@@ -44,9 +45,14 @@ export class ChatRoom extends Server {
       CREATE TABLE messages (
         id INTEGER PRIMARY KEY,
         senderId TEXT NOT NULL,
+        senderName TEXT NOT NULL,
         text TEXT NOT NULL,
         sentAt INTEGER NOT NULL
-      )
+      );
+      CREATE TABLE people (
+        name TEXT PRIMARY KEY,
+        senderId TEXT NOT NULL UNIQUE
+      ) WITHOUT ROWID
     `)
     const createdAt = Date.now()
     this.ctx.storage.kv.put('createdAt', createdAt)
@@ -69,10 +75,12 @@ export class ChatRoom extends Server {
     const { expiresAt } = this
     if (!expiresAt) return endConnection(connection)
 
-    connection.setState({ senderId, network: networkOf(request) })
+    const name = this.nameOf(senderId)
+    connection.setState({ senderId, name, network: networkOf(request) })
     send(connection, {
       type: 'welcome',
       senderId,
+      name,
       messages: this.recentMessages(),
       expiresAt,
       now: Date.now(),
@@ -86,14 +94,13 @@ export class ChatRoom extends Server {
     const event = parseClientEvent(data)
     if (!event) return
 
-    const { senderId } = connection.state
     const retryAfter = await this.takeSendSlot(connection.state)
     if (retryAfter > 0) {
       return send(connection, { type: 'rate-limited', text: event.text, retryAfter })
     }
     if (!this.expiresAt) return endConnection(connection)
 
-    const message = this.saveMessage(senderId, event.text)
+    const message = this.saveMessage(connection.state, event.text)
     this.announce({ type: 'message', message, expiresAt: this.expiresAt })
   }
 
@@ -151,11 +158,32 @@ export class ChatRoom extends Server {
     return RATE_PERIOD
   }
 
-  private saveMessage(senderId: string, text: string) {
+  /** The name this person already has in the room, or a new one that nobody else had in it. */
+  private nameOf(senderId: string) {
+    const [person] = this.ctx.storage.sql.exec<{ name: string }>(
+      'SELECT name FROM people WHERE senderId = ?',
+      senderId,
+    )
+    if (person) return person.name
+
+    for (let attempt = 1; ; attempt++) {
+      // A number after ten taken names, so that a crowded room never runs out
+      const name = attempt > 10 ? `${randomName()} ${attempt}` : randomName()
+      const { rowsWritten } = this.ctx.storage.sql.exec(
+        'INSERT OR IGNORE INTO people (name, senderId) VALUES (?, ?)',
+        name,
+        senderId,
+      )
+      if (rowsWritten > 0) return name
+    }
+  }
+
+  private saveMessage({ senderId, name }: Participant, text: string) {
     return this.ctx.storage.sql
       .exec<ChatMessage>(
-        'INSERT INTO messages (senderId, text, sentAt) VALUES (?, ?, ?) RETURNING *',
+        'INSERT INTO messages (senderId, senderName, text, sentAt) VALUES (?, ?, ?, ?) RETURNING *',
         senderId,
+        name,
         text,
         Date.now(),
       )

@@ -9,4 +9,4 @@ TanStack Start (React, Vite) app on a Cloudflare Worker.
 - `src/server.ts` is the Worker entrypoint. To add a Durable Object, export its class there and declare it under `worker.exports` in `cloudflare.config.ts`. A server route can return its WebSocket response.
 - Chat rooms live in `src/rooms/`: `ChatRoom.ts` is the Durable Object (PartyServer), `protocol.ts` has the events and limits the browser shares with it. Never keep room data anywhere else, because the room deletes itself.
 - Build UI with shadcn: `pnpm dlx shadcn@latest add <component>`. Headings use `font-heading`.
-- Every page route sets its own title in `head`; the root title is the 404 page's.
+- Every page route sets its own title in `head`; the root title is the 404 page's. The root adds the canonical link and the share preview; `sitemap.xml` is built from the prerendered pages.

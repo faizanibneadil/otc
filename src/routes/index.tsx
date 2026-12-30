@@ -7,9 +7,28 @@ import { HeroPreview } from '@/components/landing/HeroPreview'
 import { RoomStarter } from '@/components/landing/RoomStarter'
 import { UseCases } from '@/components/landing/UseCases'
 import { Wordmark } from '@/components/landing/Wordmark'
+import { SITE_URL } from '@/lib/site'
+
+const title = 'Temporary Chat Rooms, No Sign-Up | OTC One Time Chat'
 
 export const Route = createFileRoute('/')({
-  head: () => ({ meta: [{ title: 'OTC — One Time Chat' }] }),
+  head: () => ({
+    meta: [
+      { title },
+      { property: 'og:title', content: title },
+      {
+        // `name` is the site name Google shows above the result. "OTC" alone means too many other things.
+        'script:ld+json': {
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: 'One Time Chat',
+          alternateName: ['OTC', 'OTC One Time Chat', 'otc.devslix.com'],
+          url: `${SITE_URL}/`,
+          publisher: { '@type': 'Organization', name: 'DevSlix', url: 'https://devslix.com/' },
+        },
+      },
+    ],
+  }),
   component: HomePage,
 })
 

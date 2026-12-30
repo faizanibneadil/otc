@@ -51,5 +51,5 @@
 <use href="#i" transform="translate(320 144) rotate(-12 12 12) scale(1.25)"/>
 <use href="#k" transform="translate(367 148) rotate(8 12 12) scale(1.25)"/>
 <use href="#k" transform="translate(-17 148) rotate(8 12 12) scale(1.25)"/>
-<path stroke-width="3" d="M97 36v.01M192 6v.01M287 7v.01M0 5v.01M68 69v.01M164 68v.01M259 68v.01M358 67v.01M89 133v.01M185 102v.01M286 120v.01M382 99v.01M68 163v.01M169 159v.01M259 178v.01M359 174v.01"/>
+<path stroke-width="3" d="M97 36v.01M192 6v.01M287 7v.01M4 5v.01M68 69v.01M164 68v.01M259 68v.01M358 67v.01M89 133v.01M185 102v.01M286 120v.01M382 99v.01M68 163v.01M169 159v.01M259 178v.01M359 174v.01"/>
 </svg>

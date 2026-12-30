@@ -31,6 +31,9 @@ export function QuietTimer() {
         aria-labelledby={labelId}
         value={quietMinutes}
         onValueChange={setQuietMinutes}
+        getAriaValueText={() =>
+          `${quietMinutes} minutes, ${secondsLeft > 0 ? `room closes in ${clock}` : 'room closed'}`
+        }
         max={IDLE_MINUTES}
         step={0.25}
       />

@@ -13,6 +13,11 @@ const MAX_LIFETIME = 60 * MINUTE
 // shortcut: people who join see only the latest messages, add paging if rooms get busier than this
 const HISTORY_LIMIT = 500
 
+// Messages allowed in any 10 seconds. The room limit stops someone who keeps reconnecting as a new sender.
+const RATE_PERIOD = 10_000
+const SENDER_LIMIT = 10
+const ROOM_LIMIT = 50
+
 type RoomLife = { createdAt: number; expiresAt: number }
 type Participant = { senderId: string }
 
@@ -22,6 +27,12 @@ type Participant = { senderId: string }
  */
 export class ChatRoom extends Server {
   static options = { hibernate: true }
+
+  /**
+   * Messages of the last 10 seconds. Memory is enough: a room only hibernates after 10 quiet
+   * seconds, and by then the list would be empty anyway.
+   */
+  private recentSends: { senderId: string; sentAt: number }[] = []
 
   /** Called by the Worker, once per room, before anyone joins. */
   async create() {
@@ -71,7 +82,14 @@ export class ChatRoom extends Server {
     const event = parseClientEvent(data)
     if (!event) return
 
-    const message = this.saveMessage(connection.state.senderId, event.text)
+    const { senderId } = connection.state
+    const retryAfter = this.rateLimitWait(senderId)
+    if (retryAfter > 0) {
+      return send(connection, { type: 'rate-limited', text: event.text, retryAfter })
+    }
+
+    const message = this.saveMessage(senderId, event.text)
+    this.recentSends.push({ senderId, sentAt: message.sentAt })
     const expiresAt = await this.keepAlive(life.createdAt, message.sentAt)
     this.announce({ type: 'message', message, expiresAt })
   }
@@ -107,6 +125,19 @@ export class ChatRoom extends Server {
     this.ctx.storage.kv.put<RoomLife>('life', { createdAt, expiresAt })
     await this.ctx.storage.setAlarm(expiresAt)
     return expiresAt
+  }
+
+  /** Milliseconds until this sender may send again, 0 when they may send now. */
+  private rateLimitWait(senderId: string) {
+    const now = Date.now()
+    this.recentSends = this.recentSends.filter(({ sentAt }) => sentAt > now - RATE_PERIOD)
+    const ownSends = this.recentSends.filter((sent) => sent.senderId === senderId)
+
+    // A full limit frees up when its oldest message is 10 seconds old
+    const oldestOwn = ownSends.at(-SENDER_LIMIT)
+    const oldestInRoom = this.recentSends.at(-ROOM_LIMIT)
+    const blockedUntil = Math.max(oldestOwn?.sentAt ?? 0, oldestInRoom?.sentAt ?? 0) + RATE_PERIOD
+    return Math.max(0, blockedUntil - now)
   }
 
   private saveMessage(senderId: string, text: string) {

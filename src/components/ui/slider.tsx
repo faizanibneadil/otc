@@ -1,7 +1,10 @@
 import { Slider as SliderPrimitive } from '@base-ui/react/slider'
 import { cn } from '@/lib/utils'
 
-function Slider({ className, ...props }: SliderPrimitive.Root.Props<number>) {
+type SliderProps = SliderPrimitive.Root.Props<number> &
+  Pick<SliderPrimitive.Thumb.Props, 'getAriaValueText'>
+
+function Slider({ className, getAriaValueText, ...props }: SliderProps) {
   return (
     <SliderPrimitive.Root
       className={cn('w-full', className)}
@@ -21,6 +24,7 @@ function Slider({ className, ...props }: SliderPrimitive.Root.Props<number>) {
         </SliderPrimitive.Track>
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
+          getAriaValueText={getAriaValueText}
           className="block h-6 w-9 shrink-0 rounded-full bg-white bg-clip-padding shadow-md ring-1 ring-black/10 transition-[color,box-shadow,background-color] select-none hover:ring-4 hover:ring-ring/30 has-focus-visible:ring-4 has-focus-visible:ring-ring"
         />
       </SliderPrimitive.Control>

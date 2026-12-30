@@ -268,6 +268,16 @@ test.describe('on an iPhone', () => {
     await expect(title).toBeHidden()
   })
 
+  test('the steps stay open when the phone is turned sideways', async ({ page }) => {
+    await open(page)
+    await installButton(page).click()
+    await page.setViewportSize({ width: 750, height: 340 })
+    await expect(installButton(page)).toBeHidden()
+    await page.getByRole('button', { name: 'Got it' }).click()
+    // an open dialog would keep the page behind it blocked
+    await page.getByLabel('Room ID').click()
+  })
+
   test('there is no button inside the installed app', async ({ page }) => {
     await page.addInitScript(() => {
       const original = window.matchMedia.bind(window)

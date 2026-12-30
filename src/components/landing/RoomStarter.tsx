@@ -78,7 +78,7 @@ export function RoomStarter() {
         )}
         {createError && (
           <p className="pt-3">
-            The room could not be created. Check your connection and try again.
+            The room could not be created. Check your connection, wait a minute and try again.
           </p>
         )}
       </div>

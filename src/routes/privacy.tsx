@@ -48,8 +48,8 @@ function PrivacyPage() {
           A room closes five minutes after its last message, or five minutes after it was created if
           nobody writes. It always closes one hour after it was created. The room then deletes its
           messages and names, and its ID stops working. Our hosting provider, Cloudflare, keeps a
-          recovery history of the storage for up to 30 days, so deleted messages may remain
-          recoverable for that time.
+          recovery history of the storage for up to 30 days, so deleted messages and names may
+          remain recoverable for that time.
         </p>
       </LegalSection>
 

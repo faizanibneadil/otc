@@ -1,4 +1,4 @@
-import { useHydrated } from '@tanstack/react-router'
+import { Link, useHydrated } from '@tanstack/react-router'
 import { Users } from 'lucide-react'
 import { type FormEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react'
 import { AdSlot } from '@/components/AdSlot'
@@ -10,6 +10,7 @@ import { CopyLinkButton } from '@/components/room/CopyLinkButton'
 import { MessageList } from '@/components/room/MessageList'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 import { MAX_MESSAGE_LENGTH } from '@/rooms/protocol'
 import { useChatRoom } from '@/rooms/useChatRoom'
 
@@ -115,6 +116,7 @@ export function Room({ roomId }: { roomId: string }) {
                 Send
               </Button>
             </div>
+            <LegalNote className="pt-2 text-muted-foreground" />
           </form>
         </main>
         <AdSlot className="mx-0 w-[192px] shrink-0 p-4 max-lg:hidden xl:w-[332px]" />
@@ -149,7 +151,26 @@ function RoomClosed() {
           one should be open, check its ID.
         </p>
         <RoomStarter {...useCreateRoom()} />
+        <LegalNote />
       </main>
     </div>
+  )
+}
+
+/** For people who arrive by a room link and never see the home page footer. */
+function LegalNote({ className }: { className?: string }) {
+  // New tabs, so that reading them does not leave the room
+  return (
+    <p className={cn('text-center text-xs text-balance', className)}>
+      By using a room, you agree to our{' '}
+      <Link to="/terms" target="_blank" className="underline underline-offset-2">
+        Terms
+      </Link>
+      . See our{' '}
+      <Link to="/privacy" target="_blank" className="underline underline-offset-2">
+        Privacy Policy
+      </Link>
+      .
+    </p>
   )
 }

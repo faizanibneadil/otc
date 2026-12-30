@@ -10,6 +10,8 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as RoomRoomIdRouteImport } from './routes/room/$roomId'
 import { Route as ApiRoomsIndexRouteImport } from './routes/api/rooms/index'
 import { Route as ApiRoomsRoomIdRouteImport } from './routes/api/rooms/$roomId'
@@ -17,6 +19,16 @@ import { Route as ApiRoomsRoomIdRouteImport } from './routes/api/rooms/$roomId'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoomRoomIdRoute = RoomRoomIdRouteImport.update({
@@ -37,12 +49,16 @@ const ApiRoomsRoomIdRoute = ApiRoomsRoomIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
   '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
   '/api/rooms/': typeof ApiRoomsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
   '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
   '/api/rooms': typeof ApiRoomsIndexRoute
@@ -50,20 +66,43 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
   '/room/$roomId': typeof RoomRoomIdRoute
   '/api/rooms/$roomId': typeof ApiRoomsRoomIdRoute
   '/api/rooms/': typeof ApiRoomsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/room/$roomId' | '/api/rooms/$roomId' | '/api/rooms/'
+  fullPaths:
+    | '/'
+    | '/privacy'
+    | '/terms'
+    | '/room/$roomId'
+    | '/api/rooms/$roomId'
+    | '/api/rooms/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/room/$roomId' | '/api/rooms/$roomId' | '/api/rooms'
-  id: '__root__' | '/' | '/room/$roomId' | '/api/rooms/$roomId' | '/api/rooms/'
+  to:
+    | '/'
+    | '/privacy'
+    | '/terms'
+    | '/room/$roomId'
+    | '/api/rooms/$roomId'
+    | '/api/rooms'
+  id:
+    | '__root__'
+    | '/'
+    | '/privacy'
+    | '/terms'
+    | '/room/$roomId'
+    | '/api/rooms/$roomId'
+    | '/api/rooms/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PrivacyRoute: typeof PrivacyRoute
+  TermsRoute: typeof TermsRoute
   RoomRoomIdRoute: typeof RoomRoomIdRoute
   ApiRoomsRoomIdRoute: typeof ApiRoomsRoomIdRoute
   ApiRoomsIndexRoute: typeof ApiRoomsIndexRoute
@@ -76,6 +115,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/room/$roomId': {
@@ -104,6 +157,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PrivacyRoute: PrivacyRoute,
+  TermsRoute: TermsRoute,
   RoomRoomIdRoute: RoomRoomIdRoute,
   ApiRoomsRoomIdRoute: ApiRoomsRoomIdRoute,
   ApiRoomsIndexRoute: ApiRoomsIndexRoute,

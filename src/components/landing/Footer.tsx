@@ -25,6 +25,12 @@ export function Footer() {
           <Link to="/" className="py-2 hover:underline">
             Create or join a room
           </Link>
+          <Link to="/terms" className="py-2 hover:underline">
+            Terms
+          </Link>
+          <Link to="/privacy" className="py-2 hover:underline">
+            Privacy
+          </Link>
           <a href="mailto:help@devslix.com" className="py-2 hover:underline">
             help@devslix.com
           </a>

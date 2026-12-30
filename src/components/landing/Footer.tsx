@@ -1,14 +1,10 @@
 export function Footer() {
-    return (
-        <footer className="border-t border-border px-6 py-8">
-            <div className="mx-auto flex max-w-4xl flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="flex items-baseline gap-2">
-                    <span className="text-sm font-semibold text-foreground">OTC</span>
-                    <span className="text-xs text-muted-foreground">One Time Chat</span>
-                </div>
-
-                <p className="text-xs text-muted-foreground">A DevSlix product</p>
-            </div>
-        </footer>
-    )
+  return (
+    <footer className="py-8">
+      <div className="mx-auto flex max-w-6xl items-baseline justify-between gap-4 px-6">
+        <span className="font-heading text-2xl font-extrabold tracking-tight">OTC</span>
+        <p className="text-sm text-muted-foreground">A DevSlix product</p>
+      </div>
+    </footer>
+  )
 }

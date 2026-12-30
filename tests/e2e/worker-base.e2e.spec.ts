@@ -60,7 +60,7 @@ test.describe('app shell', () => {
 
   test('the self-hosted font loads and is applied', async ({ page }) => {
     await page.goto('/')
-    await expect(page.locator('h1')).toHaveCSS('font-family', /Inter Variable/)
+    await expect(page.locator('body')).toHaveCSS('font-family', /Inter Variable/)
     await expect
       .poll(() =>
         page.evaluate(() =>

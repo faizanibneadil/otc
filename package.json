@@ -5,6 +5,7 @@
   "description": "One Time Chat: temporary chat rooms on Cloudflare Workers",
   "license": "MIT",
   "type": "module",
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev": "cf dev",
     "build": "cf build",

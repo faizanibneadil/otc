@@ -23,7 +23,7 @@ import { useChatRoom } from '@/rooms/useChatRoom'
 
 export function Room({ roomId }: { roomId: string }) {
   const room = useChatRoom(roomId)
-  const { status, senderId, peopleCount, closesAt, draft, waitSeconds } = room
+  const { status, senderId, name, peopleCount, closesAt, draft, waitSeconds } = room
   const scrollerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const hydrated = useHydrated()
@@ -57,6 +57,13 @@ export function Room({ roomId }: { roomId: string }) {
       </>
     )
   } else if (tooLong) notice = `Messages can have up to ${MAX_MESSAGE_LENGTH} characters.`
+  else {
+    notice = (
+      <>
+        You are <span className="font-medium text-foreground">{name}</span>
+      </>
+    )
+  }
 
   return (
     <div className="flex h-dvh flex-col">

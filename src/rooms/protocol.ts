@@ -12,6 +12,8 @@ export type ChatMessage = {
   id: number
   /** Same person, same value, for as long as they connect with the same `_pk`. */
   senderId: string
+  /** Random, given by the room. Only one person in the room has it. */
+  senderName: string
   text: string
   sentAt: number
 }
@@ -22,7 +24,14 @@ export type ClientEvent = { type: 'message'; text: string }
 /** Room to browser, as JSON. Times are Unix milliseconds. */
 export type ServerEvent =
   /** `now` is the server's clock, so a wrong clock in the browser does not matter. */
-  | { type: 'welcome'; senderId: string; messages: ChatMessage[]; expiresAt: number; now: number }
+  | {
+      type: 'welcome'
+      senderId: string
+      name: string
+      messages: ChatMessage[]
+      expiresAt: number
+      now: number
+    }
   | { type: 'message'; message: ChatMessage; expiresAt: number }
   | { type: 'people'; count: number }
   /**

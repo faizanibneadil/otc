@@ -42,7 +42,7 @@ test('two people chat in a room, and own messages stay own after a refresh', asy
 
   await page.getByLabel('Message', { exact: true }).fill('hello')
   await page.getByLabel('Message', { exact: true }).press('Enter')
-  await expect(friend.getByRole('log')).toHaveText(/^Guest [0-9A-F]{4}hello$/)
+  await expect(friend.getByRole('log')).toHaveText(/^[A-Z][a-z]+ [A-Z][a-z]+hello$/)
 
   await page.reload()
   await expect(page.getByRole('log')).toHaveText('Youhello')
@@ -66,7 +66,7 @@ test('three browsers create, join by ID and by link, and chat', async ({ page, b
   await input(byId).press('Enter')
   await expect(input(byId)).toHaveValue('')
 
-  const guest = 'Guest [0-9A-F]{4}'
+  const guest = '[A-Z][a-z]+ [A-Z][a-z]+'
   const first = 'sent with the button'
   const second = 'sent with Enter'
   await expect(chat(page)).toHaveText(new RegExp(`^You${first}${guest}${second}$`))
@@ -113,7 +113,7 @@ test("a refresh keeps everyone's side of the chat and the people count", async (
   await expect(chat(page)).toContainText('theirs')
 
   await page.reload()
-  await expect(chat(page)).toHaveText(/^YoumineGuest [0-9A-F]{4}theirs$/)
+  await expect(chat(page)).toHaveText(/^Youmine[A-Z][a-z]+ [A-Z][a-z]+theirs$/)
   await input(page).fill('still mine')
   await input(page).press('Enter')
   await expect(chat(page)).toHaveText(/theirsYoustill mine$/)

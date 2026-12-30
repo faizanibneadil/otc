@@ -148,10 +148,23 @@ describe('messages', () => {
     expect(sara.lastMessage().message).toEqual({
       id: 2,
       senderId: sara.welcome.senderId,
+      senderName: sara.welcome.name,
       text: 'walaikum salam',
       sentAt: START,
     })
     expect(stranger.texts()).toEqual([])
+  })
+
+  test('everyone gets their own two-word name, even when the random one is taken', async () => {
+    const roomId = await createRoom()
+    // Always picks the first words
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    onTestFinished(() => random.mockRestore())
+    const names = [await join(roomId), await join(roomId), await join(roomId)].map(
+      ({ welcome }) => welcome.name,
+    )
+    expect(names[0]).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/)
+    expect(new Set(names).size).toBe(3)
   })
 
   test("the sender's private key is never shown", async () => {
@@ -235,6 +248,7 @@ describe('history', () => {
 
     const { welcome } = await join(roomId, 'ali')
     expect(welcome.senderId).toBe(before.welcome.senderId)
+    expect(welcome.name).toBe(before.welcome.name)
     expect(welcome.messages).toMatchObject([{ text: 'mine', senderId: welcome.senderId }])
   })
 
@@ -243,8 +257,9 @@ describe('history', () => {
     await runInDurableObject(stubOf(roomId), (_, { storage }) => {
       for (let n = 1; n <= 501; n++) {
         storage.sql.exec(
-          'INSERT INTO messages (senderId, text, sentAt) VALUES (?, ?, ?)',
+          'INSERT INTO messages (senderId, senderName, text, sentAt) VALUES (?, ?, ?, ?)',
           'a',
+          'Sleepy Panda',
           `${n}`,
           START,
         )
@@ -283,7 +298,9 @@ describe('deletion', () => {
     }
     await expectEnded(roomId)
     await runInDurableObject(stubOf(roomId), async (_, { storage }) => {
-      const tables = storage.sql.exec("SELECT name FROM sqlite_master WHERE name = 'messages'")
+      const tables = storage.sql.exec(
+        "SELECT name FROM sqlite_master WHERE name IN ('messages', 'people')",
+      )
       expect(tables.toArray()).toEqual([])
       expect([...storage.kv.list()]).toEqual([])
       expect(await storage.getAlarm()).toBeNull()

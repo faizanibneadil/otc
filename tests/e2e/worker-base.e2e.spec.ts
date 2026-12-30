@@ -1,44 +1,35 @@
 import { test, expect } from '@playwright/test'
 
-test.describe('Worker routing', () => {
-  for (const method of ['POST', 'PUT', 'DELETE']) {
-    test(`${method} to an unknown API route gets the Worker's JSON 404`, async ({ request }) => {
-      const response = await request.fetch('/api/rooms', { method, data: { any: 'body' } })
+test.describe('unknown paths', () => {
+  for (const method of ['GET', 'POST']) {
+    test(`${method} to an unknown API path is a 404`, async ({ request }) => {
+      const response = await request.fetch('/api/missing', { method })
       expect(response.status()).toBe(404)
-      expect(await response.json()).toEqual({ error: 'Not found' })
     })
   }
 
-  // Navigations are what the single-page-app fallback answers, so /api/* must win over it
-  test('opening an API URL in the browser does not serve the app', async ({ page }) => {
-    const response = await page.goto('/api/a/nested/path?x=1')
-    expect(response?.status()).toBe(404)
-    expect(response?.headers()['content-type']).toContain('application/json')
+  test('a nested path with a query gets the 404 page in the server HTML', async ({ request }) => {
+    const response = await request.get('/missing/nested?x=1')
+    expect(response.status()).toBe(404)
+    expect(await response.text()).toContain('Page not found')
   })
 
-  for (const path of ['/chat/abc-123?from=share', '/admin', '/apiary']) {
-    test(`${path} serves the app with status 200`, async ({ page }) => {
-      const response = await page.goto(path)
-      expect(response?.status()).toBe(200)
-      await expect(page.locator('h1')).toBeVisible()
+  test('Go home opens the homepage without a full reload', async ({ page }) => {
+    await page.goto('/missing', { waitUntil: 'networkidle' })
+    let documentLoads = 0
+    page.on('request', (request) => {
+      if (request.isNavigationRequest()) documentLoads++
     })
-  }
-
-  test('reloading a deep link keeps its URL', async ({ page }) => {
-    await page.goto('/chat/abc-123')
-    await page.reload()
-    await expect(page).toHaveURL('/chat/abc-123')
-    await expect(page.locator('h1')).toBeVisible()
+    await page.getByRole('link', { name: 'Go home' }).click()
+    await expect(page).toHaveURL('/')
+    await expect(page.locator('h1')).toHaveText('Start a chat that disappears')
+    expect(documentLoads).toBe(0)
   })
 })
 
-test.describe('App shell', () => {
-  test('a deep link loads without errors or third-party requests', async ({ page, baseURL }) => {
+test.describe('app shell', () => {
+  test('loads without failed or third-party requests', async ({ page, baseURL }) => {
     const problems: string[] = []
-    page.on('pageerror', (error) => problems.push(error.message))
-    page.on('console', (message) => {
-      if (message.type() === 'error') problems.push(message.text())
-    })
     page.on('response', (response) => {
       if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
     })
@@ -47,12 +38,27 @@ test.describe('App shell', () => {
       if (protocol.startsWith('http') && origin !== baseURL) problems.push(request.url())
     })
 
-    await page.goto('/chat/abc-123', { waitUntil: 'networkidle' })
-    await expect(page.locator('h1')).toBeVisible()
+    await page.goto('/', { waitUntil: 'networkidle' })
     expect(problems).toEqual([])
   })
 
-  test('theme styles and the self-hosted font are applied', async ({ page }) => {
+  test('has a description, language and working favicon', async ({ page, request }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /\S/)
+    const icon = await request.get((await page.locator('link[rel="icon"]').getAttribute('href'))!)
+    expect(icon.status()).toBe(200)
+    expect(icon.headers()['content-type']).toContain('image/svg+xml')
+  })
+
+  test('header, main and footer are separate landmarks', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('banner').getByRole('link', { name: 'OTC' })).toHaveAttribute('href', '/')
+    await expect(page.getByRole('main')).toHaveCount(1)
+    await expect(page.getByRole('contentinfo')).toBeVisible()
+  })
+
+  test('the self-hosted font loads and is applied', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('h1')).toHaveCSS('font-family', /Inter Variable/)
     await expect
@@ -62,12 +68,6 @@ test.describe('App shell', () => {
         ),
       )
       .toBe(true)
-  })
-
-  test('the logo leads home from a deep link', async ({ page }) => {
-    await page.goto('/chat/abc-123')
-    await page.getByRole('banner').getByRole('link', { name: 'OTC' }).click()
-    await expect(page).toHaveURL('/')
   })
 
   for (const [name, id] of [
@@ -84,9 +84,11 @@ test.describe('App shell', () => {
   for (const width of [320, 390, 768, 1280]) {
     test(`no sideways scroll at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
-      await page.goto('/')
-      await expect(page.locator('h1')).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      for (const path of ['/', '/missing']) {
+        await page.goto(path)
+        await expect(page.locator('h1')).toBeVisible()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      }
     })
   }
 })

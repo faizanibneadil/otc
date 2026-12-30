@@ -60,6 +60,33 @@ test('Create works again after the connection drops', async ({ page }) => {
   await expect(page).toHaveURL('/room/k7m2x9p4qd')
 })
 
+for (const [device, width, height] of [
+  ['small phone', 320, 568],
+  ['phone on its side', 844, 390],
+  ['laptop', 1366, 625],
+] as const) {
+  test(`a failed Create in the header is explained on screen and can be repeated on a ${device}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.route('/api/rooms', (route) => route.fulfill({ status: 429 }))
+    await open(page)
+    const create = page.getByRole('button', { name: 'Create room', exact: true })
+    await create.press('Enter')
+    const error = page.getByRole('alert').getByText('The room could not be created')
+    await expect(error).toBeInViewport({ ratio: 1 })
+    await expect(create).toBeEnabled()
+    await expect(create).toBeFocused()
+
+    await page.unroute('/api/rooms')
+    await page.route('/api/rooms', (route) =>
+      route.fulfill({ status: 201, json: { roomId: 'k7m2x9p4qd' } }),
+    )
+    await create.press('Enter')
+    await expect(page).toHaveURL('/room/k7m2x9p4qd')
+  })
+}
+
 // Heights are what a browser with its bars showing leaves of the screen
 for (const [device, width, height] of [
   ['small phone', 320, 568],
@@ -104,6 +131,16 @@ test('Create or join a room in the footer goes back to the top', async ({ page }
   expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 
+test('Create or join a room in the footer of another page opens the top of the home page', async ({
+  page,
+}) => {
+  await page.goto('/terms', { waitUntil: 'networkidle' })
+  await page.getByRole('link', { name: 'Create or join a room' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+})
+
 test('every footer link to a page of this site works', async ({ page, request }) => {
   await open(page)
   const links = page.getByRole('contentinfo').getByRole('link')
@@ -131,11 +168,11 @@ test('the tab title follows the page when leaving the 404 page', async ({ page }
   await page.goto('/missing', { waitUntil: 'networkidle' })
   await expect(page).toHaveTitle('Page not found | OTC')
   await page.getByRole('link', { name: 'Go home' }).click()
-  await expect(page).toHaveTitle('OTC — One Time Chat')
+  await expect(page).toHaveTitle('Temporary Chat Rooms, No Sign-Up | OTC One Time Chat')
 })
 
 for (const width of [390, 1280]) {
-  test(`empty ad slot take no space at ${width}px`, async ({ page }) => {
+  test(`the empty ad slot takes no space at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await open(page)
     const slot = page.locator('aside[aria-label="Advertisement"]')
@@ -148,7 +185,7 @@ for (const width of [390, 1280]) {
 test('the page is in the HTML before any script runs', async ({ request }) => {
   const html = await (await request.get('/')).text()
   for (const text of [
-    '<title>OTC — One Time Chat</title>',
+    '<title>Temporary Chat Rooms, No Sign-Up | OTC One Time Chat</title>',
     'Create a new room',
     'Join room',
     'by DevSlix',

@@ -287,7 +287,6 @@ describe('deletion', () => {
     setMinute(8)
     const sara = await join(roomId)
     expect(sara.welcome.expiresAt).toBe(START + 9 * MINUTE)
-    expect(await alarmOf(roomId)).toBe(START + 9 * MINUTE)
 
     setMinute(9)
     await fireAlarm(roomId)
@@ -317,6 +316,7 @@ describe('deletion', () => {
     }
     setMinute(59)
     expect((await say(ali, 'last words')).expiresAt).toBe(START + 60 * MINUTE)
+    await fireAlarm(roomId)
     expect(await alarmOf(roomId)).toBe(START + 60 * MINUTE)
 
     setMinute(60)

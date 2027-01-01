@@ -255,7 +255,7 @@ export function Room({ roomId, createdPin }: RoomProps) {
                 {phase === 'holding' && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-full mb-11 flex flex-col items-center gap-2 rounded-full bg-card py-3 shadow-md"
+                    className="pointer-events-none absolute inset-x-0 bottom-full mb-11 flex flex-col items-center gap-2 rounded-4xl bg-card py-3 shadow-md"
                   >
                     <Lock className="size-4" />
                     <ChevronUp className="size-4 motion-safe:animate-bounce" />

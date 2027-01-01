@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 
 // The rules of names and PINs are covered in tests/rooms.
 
@@ -9,7 +9,7 @@ test.beforeEach(async ({ context }) => {
 })
 
 const uniqueName = (start: string) => `${start} ${Math.random().toString(36).slice(2, 8)}`
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'New room' })
+const pinInput = (within: Page | Locator) => within.getByLabel('PIN, 4 digits')
 const entry = (page: Page, name: string) =>
   page
     .getByRole('region', { name: 'Open rooms' })
@@ -23,13 +23,16 @@ async function openHome(browser: Browser) {
 
 async function create(page: Page, name: string, pin?: string) {
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).click()
-  await dialog(page).getByLabel('Name').fill(name)
+  await page.getByRole('link', { name: 'Create a new room' }).click()
+  await page.getByLabel('Name (optional)').fill(name)
   if (pin) {
-    await dialog(page).getByRole('radio', { name: 'Private' }).check()
-    await dialog(page).getByLabel('Choose a 4-digit PIN').fill(pin)
+    await page.getByRole('radio', { name: 'Private' }).check()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Choose a PIN')
+    await expect(pinInput(page)).toBeFocused()
+    await pinInput(page).fill(pin)
   }
-  await dialog(page).getByRole('button', { name: 'Create', exact: true }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
 }
 
 test('a public room appears on the home page by itself and opens with one click', async ({
@@ -62,11 +65,13 @@ test('a private room lets its creator in and asks everyone else for the PIN', as
 
   await expect(entry(visitor, name).getByLabel('Private')).toBeVisible()
   await entry(visitor, name).click()
-  const pin = visitor.getByLabel('PIN', { exact: true })
+  const pin = pinInput(visitor)
   await expect(pin).toBeFocused()
   await pin.fill('1111')
   await pin.press('Enter')
   await expect(visitor.getByRole('alert')).toHaveText('That PIN is not right.')
+  await expect(pin).toHaveValue('')
+  await expect(pin).toBeFocused()
   await expect(visitor.getByText('a secret')).toHaveCount(0)
 
   await pin.fill('0427')
@@ -80,48 +85,58 @@ test('a private room lets its creator in and asks everyone else for the PIN', as
   // The shared link asks for the PIN too
   const invited = await openHome(browser)
   await invited.goto(page.url())
-  await expect(invited.getByLabel('PIN', { exact: true })).toBeVisible()
+  await expect(pinInput(invited)).toBeVisible()
 })
 
 test('a taken name is explained, and another one works', async ({ page }) => {
   const name = uniqueName('Taken')
   await create(page, name)
   await expect(page.getByText('1 person')).toBeVisible()
-  await create(page, name.toUpperCase())
-  await expect(dialog(page).getByText('is already open. Choose another name.')).toBeVisible()
-  await expect(dialog(page).getByLabel('Name')).toBeFocused()
-  await dialog(page).getByLabel('Name').fill(`${name} 2`)
-  await dialog(page).getByRole('button', { name: 'Create', exact: true }).click()
+  // Also found out on the PIN screen, which leads back to the name
+  await create(page, name.toUpperCase(), '1234')
+  await expect(page.getByText('is already open. Choose another name.')).toBeVisible()
+  await expect(page.getByLabel('Name (optional)')).toBeFocused()
+  await page.getByLabel('Name (optional)').fill(`${name} 2`)
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 })
 
 test('a private room is not created without a full PIN', async ({ page }) => {
   await create(page, uniqueName('Short'), '12')
-  await expect(dialog(page)).toBeVisible()
-  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Choose a PIN')
+  await expect(page).toHaveURL('/create')
+
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByLabel('Name (optional)')).toHaveValue(/Short/)
+  await page.getByRole('radio', { name: 'Public' }).check()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page.getByText('1 person')).toBeVisible()
+  await expect(page.getByText('Room PIN')).toHaveCount(0)
 })
 
 test('a room can be opened again under the same name from its closed page', async ({ page }) => {
   const roomId = uniqueName('again').replace(' ', '-')
   await page.goto(`/room/${roomId}`)
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
-  await page.getByRole('button', { name: 'Create a new room' }).click()
-  await dialog(page).getByLabel('Name').fill(roomId)
-  await dialog(page).getByRole('button', { name: 'Create', exact: true }).click()
+  await page.getByRole('link', { name: 'Create a new room' }).click()
+  await page.getByLabel('Name (optional)').fill(roomId)
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 })
 
 for (const width of [320, 1280]) {
-  test(`the list and the dialog fit ${width}px`, async ({ page, request }) => {
+  test(`the list and the create screen fit ${width}px`, async ({ page, request }) => {
     await request.post('/api/rooms', { data: { name: uniqueName('W'.repeat(20)), pin: '1234' } })
     await page.setViewportSize({ width, height: 568 })
     await page.goto('/', { waitUntil: 'networkidle' })
     await expect(entry(page, 'WWWW').first()).toBeAttached()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    await page.getByRole('button', { name: 'Create a new room' }).click()
-    await dialog(page).getByRole('radio', { name: 'Private' }).check()
-    await dialog(page).getByRole('button', { name: 'Create', exact: true }).scrollIntoViewIfNeeded()
-    await expect(dialog(page).getByRole('button', { name: 'Create', exact: true })).toBeInViewport({
+    await page.getByRole('link', { name: 'Create a new room' }).click()
+    await page.getByRole('radio', { name: 'Private' }).check()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Create', exact: true }).scrollIntoViewIfNeeded()
+    await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeInViewport({
       ratio: 1,
     })
   })

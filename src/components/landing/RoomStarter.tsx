@@ -1,11 +1,10 @@
-import { useHydrated, useNavigate } from '@tanstack/react-router'
+import { Link, useHydrated, useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useId, useRef, useState } from 'react'
-import { CreateRoomButton } from '@/components/landing/CreateRoomButton'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MAX_ROOM_NAME_LENGTH, parseRoomId } from '@/rooms/protocol'
 
-/** Create a new room, or join one with its name. Both open `/room/<id>`. */
+/** Create a new room, or join one with its name. Joining opens `/room/<id>`. */
 export function RoomStarter() {
   const navigate = useNavigate()
   // A press does nothing until the JavaScript has loaded, so the buttons look disabled until then
@@ -26,7 +25,9 @@ export function RoomStarter() {
   return (
     <div className="w-full max-w-2xl rounded-[2rem] bg-card p-3 text-left text-card-foreground shadow-xl shadow-black/15">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <CreateRoomButton size="xl">Create a new room</CreateRoomButton>
+        <Link to="/create" className={buttonVariants({ size: 'xl' })}>
+          Create a new room
+        </Link>
         <span className="text-center text-sm text-muted-foreground">or</span>
         <form onSubmit={joinRoom} noValidate className="flex min-w-0 flex-1 flex-wrap gap-2">
           <label htmlFor={inputId} className="sr-only">

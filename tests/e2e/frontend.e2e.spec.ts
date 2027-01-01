@@ -8,8 +8,8 @@ test('homepage hydrates without errors', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle('Temporary Chat Rooms, No Sign-Up | OTC One Time Chat')
   await expect(page.locator('h1')).toHaveText('Start a chat that disappears')
-  // Create is disabled in the server HTML and enabled by hydration
-  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeEnabled()
+  // Join is disabled in the server HTML and enabled by hydration
+  await expect(page.getByRole('button', { name: 'Join room' })).toBeEnabled()
   expect(errors).toEqual([])
 })
 
@@ -28,7 +28,7 @@ test('unknown paths return a 404 page', async ({ page }) => {
 test('Create a new room opens the room it created', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
   const created = page.waitForResponse('/api/rooms')
-  await page.getByRole('button', { name: 'Create a new room' }).click()
+  await page.getByRole('link', { name: 'Create a new room' }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   const { roomId } = await (await created).json()
   await expect(page).toHaveURL(`/room/${roomId}`)
@@ -37,7 +37,7 @@ test('Create a new room opens the room it created', async ({ page }) => {
 test('Create a new room says so when it fails', async ({ page }) => {
   await page.route('/api/rooms', (route) => route.fulfill({ status: 500 }))
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).press('Enter')
+  await page.getByRole('link', { name: 'Create a new room' }).press('Enter')
   const button = page.getByRole('button', { name: 'Create', exact: true })
   await button.press('Enter')
   await expect(page.getByText('The room could not be created')).toBeVisible()
@@ -77,7 +77,8 @@ test('Create and Join are disabled until the JavaScript has loaded', async ({
 }) => {
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Join room' })).toBeDisabled()
+  await page.getByRole('link', { name: 'Create a new room' }).click()
+  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled()
   await page.close()
 })

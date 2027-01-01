@@ -1,4 +1,4 @@
-import { Link, useHydrated } from '@tanstack/react-router'
+import { useHydrated } from '@tanstack/react-router'
 import { Users } from 'lucide-react'
 import {
   type FormEvent,
@@ -7,9 +7,11 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
+import { RedPage } from '@/components/RedPage'
 import { InstallBubble } from '@/components/landing/InstallBubble'
 import { RoomStarter } from '@/components/landing/RoomStarter'
 import { Countdown } from '@/components/room/Countdown'
@@ -182,18 +184,6 @@ function useScrollAnchor(scrollerRef: RefObject<HTMLDivElement | null>, messages
   }, [scrollerRef, messages])
 }
 
-function RedPage({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex min-h-dvh flex-col bg-primary text-primary-foreground">
-      <Header className="border-transparent" />
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10 text-center sm:px-6">
-        {children}
-        <LegalNote />
-      </main>
-    </div>
-  )
-}
-
 function RoomClosed() {
   return (
     <RedPage>
@@ -224,11 +214,14 @@ type PinFormProps = {
 
 /** The door of a private room, for people from the home page and from a shared link. */
 function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
-  const error = !checking && pinErrors[problem]
+  const [pin, setPin] = useState('')
+  const error = !checking && !pin && pinErrors[problem]
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent) {
     event.preventDefault()
-    if (!checking) onSubmit(String(new FormData(event.currentTarget).get('pin')))
+    if (checking) return
+    onSubmit(pin)
+    setPin('')
   }
 
   return (
@@ -242,42 +235,21 @@ function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
       </p>
       <form
         onSubmit={submit}
-        className="w-full max-w-sm rounded-[2rem] bg-card p-3 text-card-foreground shadow-xl shadow-black/15"
+        className="flex w-full max-w-sm flex-col gap-4 rounded-[2rem] bg-card p-6 text-card-foreground shadow-xl shadow-black/15"
       >
-        <div className="flex gap-2">
-          <PinInput
-            aria-label="PIN"
-            placeholder="PIN"
-            autoFocus
-            aria-invalid={Boolean(error)}
-            aria-describedby="pin-error"
-          />
-          <Button type="submit" size="xl" disabled={checking} focusableWhenDisabled>
-            Join room
-          </Button>
-        </div>
-        <p id="pin-error" role="alert" className="px-3 text-sm text-destructive not-empty:pt-3">
+        <PinInput
+          value={pin}
+          onValueChange={setPin}
+          aria-invalid={Boolean(error)}
+          aria-describedby="pin-error"
+        />
+        <p id="pin-error" role="alert" className="text-sm text-destructive empty:hidden">
           {error}
         </p>
+        <Button type="submit" size="xl" disabled={checking} focusableWhenDisabled>
+          {checking ? 'Checking…' : 'Join room'}
+        </Button>
       </form>
     </RedPage>
-  )
-}
-
-/** For people who arrive by a room link and never see the home page footer. */
-function LegalNote() {
-  // New tabs, so that reading them does not leave the page
-  return (
-    <p className="text-center text-xs text-balance">
-      By using a room, you agree to our{' '}
-      <Link to="/terms" target="_blank" className="underline underline-offset-2">
-        Terms
-      </Link>
-      . See our{' '}
-      <Link to="/privacy" target="_blank" className="underline underline-offset-2">
-        Privacy Policy
-      </Link>
-      .
-    </p>
   )
 }

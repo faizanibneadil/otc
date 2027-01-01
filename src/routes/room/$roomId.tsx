@@ -28,7 +28,6 @@ export const Route = createFileRoute('/room/$roomId')({
 
 function RoomPage() {
   const roomId = Route.useLoaderData()
-  const { pin, createdAt } = useLocation({ select: ({ state }) => state })
-  // createdAt: a new room can have the name of the closed one that is on the screen
-  return <Room key={`${roomId} ${createdAt}`} roomId={roomId} createdPin={pin} />
+  const pin = useLocation({ select: ({ state }) => state.pin })
+  return <Room key={roomId} roomId={roomId} createdPin={pin} />
 }

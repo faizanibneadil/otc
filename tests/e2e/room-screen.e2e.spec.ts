@@ -21,7 +21,7 @@ async function ownName(page: Page) {
 /** Creates a room from the landing page. Returns its ID once the chat is open. */
 async function createRoom(page: Page) {
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('link', { name: 'Create a new room' }).first().click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   return new URL(page.url()).pathname.replace('/room/', '')
@@ -84,7 +84,7 @@ test('two people chat in a room, and own messages stay own after a refresh', asy
   browser,
 }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('link', { name: 'Create a new room' }).first().click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 
@@ -326,7 +326,7 @@ test('an unknown room is closed, and a new one can be started there', async ({ p
   await expect(input(page)).toBeHidden()
   expect(await behind(page.getByRole('main'))).toBe('plain')
   expect(await lowestContrast(page.locator('body'))).toBeGreaterThanOrEqual(4.5)
-  await page.getByRole('button', { name: 'Create a new room' }).click()
+  await page.getByRole('link', { name: 'Create a new room' }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   await expect(page).not.toHaveURL('/room/0000000000')
@@ -430,7 +430,7 @@ for (const width of [390, 1024, 1280]) {
 test('a room that is still open stays open when the time shown has run out', async ({ page }) => {
   await page.clock.install()
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('link', { name: 'Create a new room' }).first().click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 

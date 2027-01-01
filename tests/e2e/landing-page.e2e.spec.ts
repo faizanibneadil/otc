@@ -17,7 +17,7 @@ for (const [place, name] of [
       await route.fulfill({ status: 201, json: { roomId: 'k7m2x9p4qd' } })
     })
     await open(page)
-    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('link', { name, exact: true }).click()
     await page.getByRole('button', { name: 'Create', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Creating…' })).toBeDisabled()
     await page.keyboard.press('Enter')
@@ -49,12 +49,10 @@ test('a bad name is explained next to the input until it is edited', async ({ pa
 test('Create works again after the connection drops', async ({ page }) => {
   await page.route('/api/rooms', (route) => route.abort())
   await open(page)
-  await page.getByRole('button', { name: 'Create a new room' }).click()
+  await page.getByRole('link', { name: 'Create a new room' }).click()
   const create = page.getByRole('button', { name: 'Create', exact: true })
   await create.click()
-  await expect(page.getByRole('dialog').getByRole('alert').last()).toContainText(
-    'The room could not be created',
-  )
+  await expect(page.getByRole('alert')).toContainText('The room could not be created')
 
   await page.unroute('/api/rooms')
   await page.route('/api/rooms', (route) =>
@@ -75,7 +73,7 @@ for (const [device, width, height] of [
     await page.setViewportSize({ width, height })
     await page.route('/api/rooms', (route) => route.fulfill({ status: 429 }))
     await open(page)
-    await page.getByRole('button', { name: 'Create room', exact: true }).press('Enter')
+    await page.getByRole('link', { name: 'Create room', exact: true }).press('Enter')
     const create = page.getByRole('button', { name: 'Create', exact: true })
     await create.press('Enter')
     const error = page.getByRole('alert').getByText('The room could not be created')
@@ -124,8 +122,9 @@ for (const [device, width, height] of [
     const footer = page.getByRole('contentinfo')
     expect(Math.abs((await footer.boundingBox())!.y - height)).toBeLessThanOrEqual(1)
 
-    for (const name of ['Create room', 'Create a new room', 'Join room'])
-      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    for (const name of ['Create room', 'Create a new room'])
+      await expect(page.getByRole('link', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Join room' })).toBeInViewport({ ratio: 1 })
     await footer.scrollIntoViewIfNeeded()
     await expect(footer.getByText('OTC', { exact: true })).toBeInViewport()
   })
@@ -144,7 +143,7 @@ test('Create or join a room in the footer goes back to the top', async ({ page }
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)
   await page.getByRole('link', { name: 'Create or join a room' }).click()
-  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeInViewport()
+  await expect(page.getByRole('link', { name: 'Create a new room' })).toBeInViewport()
   expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 
@@ -154,7 +153,7 @@ test('Create or join a room in the footer of another page opens the top of the h
   await page.goto('/terms', { waitUntil: 'networkidle' })
   await page.getByRole('link', { name: 'Create or join a room' }).click()
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('link', { name: 'Create a new room' })).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 

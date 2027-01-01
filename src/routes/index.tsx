@@ -1,11 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
-import { CreateRoomButton } from '@/components/landing/CreateRoomButton'
 import { Footer } from '@/components/landing/Footer'
 import { InstallBubble } from '@/components/landing/InstallBubble'
 import { OpenRooms } from '@/components/landing/OpenRooms'
 import { RoomStarter } from '@/components/landing/RoomStarter'
+import { buttonVariants } from '@/components/ui/button'
 import { SITE_URL } from '@/lib/site'
 
 const title = 'Temporary Chat Rooms, No Sign-Up | OTC One Time Chat'
@@ -40,13 +40,16 @@ function HomePage() {
           <Header
             className="flex-wrap border-transparent"
             nav={
-              <CreateRoomButton
-                variant="outline"
-                size="lg"
-                className="text-foreground focus-visible:ring-foreground"
+              <Link
+                to="/create"
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'lg',
+                  className: 'text-foreground focus-visible:ring-foreground',
+                })}
               >
                 Create room
-              </CreateRoomButton>
+              </Link>
             }
           />
           {/* Keeps its height while empty, so nothing moves when the button appears. Uses the header's

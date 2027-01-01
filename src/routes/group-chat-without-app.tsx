@@ -56,8 +56,9 @@ function GroupChatWithoutAppPage() {
       <LegalSection title="What to know before you invite everyone">
         <ul>
           <li>
-            The room closes after five minutes without a message, and always one hour after it was
-            created. <Link to="/how-it-works">How it works</Link> explains the timer.
+            The room closes when everyone has left, after five minutes without a message, and always
+            one hour after it was created. <Link to="/how-it-works">How it works</Link> explains the
+            timer.
           </li>
           <li>
             There are no notifications. People see new messages while they have the page open.

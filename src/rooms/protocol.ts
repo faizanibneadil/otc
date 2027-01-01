@@ -8,6 +8,9 @@ export const MAX_KEY_LENGTH = 256
 /** WebSocket close code: the room has expired or never existed, so reconnecting is pointless. */
 export const ROOM_ENDED_CODE = 4404
 
+/** WebSocket close code from the browser: the person left on purpose, not by a refresh or a lost network. */
+export const LEFT_CODE = 4000
+
 /** WebSocket close codes of a private room: it needs the right PIN, or it got too many wrong ones. */
 export const PIN_NEEDED_CODE = 4401
 export const TOO_MANY_PINS_CODE = 4429

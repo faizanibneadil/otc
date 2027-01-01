@@ -5,7 +5,7 @@ import type { OpenRoom } from '@/rooms/protocol'
 // shortcut: the home page shows only the newest rooms, add paging or search if more are open at once
 const LIST_LIMIT = 50
 
-/** The open rooms, sent live to everyone on the home page. Rooms add and remove themselves. */
+/** The open rooms with someone inside, sent live to everyone on the home page. Rooms add and remove themselves. */
 export class Lobby extends Server {
   static options = { hibernate: true }
 

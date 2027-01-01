@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   type ChatMessage,
+  LEFT_CODE,
   PIN_NEEDED_CODE,
   ROOM_ENDED_CODE,
   type ServerEvent,
@@ -53,7 +54,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
     let joined = false
     let retryTimer: ReturnType<typeof setTimeout>
     let waitTimer: ReturnType<typeof setInterval>
-    let disconnect: (() => void) | undefined
+    let disconnect: ((code?: number) => void) | undefined
 
     function connect() {
       const socket = new WebSocket(url)
@@ -68,10 +69,10 @@ export function useChatRoom(roomId: string, createdPin?: string) {
         if (!unconfirmed.length) clearTimeout(echoTimer)
       }
 
-      disconnect = () => {
+      disconnect = (code) => {
         clearTimeout(echoTimer)
         socket.onmessage = socket.onclose = null
-        socket.close()
+        socket.close(code)
       }
 
       // Every second until the first connection: where most attempts fail, longer waits keep people out
@@ -149,7 +150,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
     return () => {
       clearTimeout(retryTimer)
       clearInterval(waitTimer)
-      disconnect?.()
+      disconnect?.(LEFT_CODE)
     }
   }, [roomId, stopped])
 

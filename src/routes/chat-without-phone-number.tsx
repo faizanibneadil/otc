@@ -31,8 +31,8 @@ function ChatWithoutPhoneNumberPage() {
       <LegalSection title="How to do it with a buyer or a seller">
         <ol className="flex list-decimal flex-col gap-2 pl-5">
           <li>
-            <Link to="/">Create a room</Link> when you are both ready to talk, because an empty room
-            closes after five minutes without a message. Choose Private and a PIN, or any visitor of
+            <Link to="/">Create a room</Link> when you are both ready to talk, and keep it open,
+            because a room closes when nobody is in it. Choose Private and a PIN, or any visitor of
             the home page can join.
           </li>
           <li>

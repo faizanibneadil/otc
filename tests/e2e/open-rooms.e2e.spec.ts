@@ -35,6 +35,25 @@ async function create(page: Page, name: string, pin?: string) {
   await page.getByRole('button', { name: 'Create', exact: true }).click()
 }
 
+test('leaving an empty room deletes it, and a refresh does not', async ({ page, browser }) => {
+  const home = await openHome(browser)
+  const name = uniqueName('Leaving')
+  await create(page, name)
+  const input = page.getByLabel('Message', { exact: true })
+  await input.fill('hello')
+  await input.press('Enter')
+  await expect(page.getByRole('log')).toContainText('hello')
+  const link = page.url()
+  await page.reload()
+  await expect(page.getByRole('log')).toContainText('hello')
+  await expect(entry(home, name)).toBeVisible()
+
+  await page.getByRole('banner').getByRole('link', { name: 'OTC' }).click()
+  await expect(entry(home, name)).toHaveCount(0)
+  await page.goto(link)
+  await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
+})
+
 test('a public room appears on the home page by itself and opens with one click', async ({
   page,
   browser,
@@ -125,8 +144,10 @@ test('a room can be opened again under the same name from its closed page', asyn
 })
 
 for (const width of [320, 1280]) {
-  test(`the list and the create screen fit ${width}px`, async ({ page, request }) => {
-    await request.post('/api/rooms', { data: { name: uniqueName('W'.repeat(20)), pin: '1234' } })
+  test(`the list and the create screen fit ${width}px`, async ({ page, context }) => {
+    const inside = await context.newPage()
+    await create(inside, uniqueName('W'.repeat(20)), '1234')
+    await expect(inside.getByText('1 person')).toBeVisible()
     await page.setViewportSize({ width, height: 568 })
     await page.goto('/', { waitUntil: 'networkidle' })
     await expect(entry(page, 'WWWW').first()).toBeAttached()
@@ -171,12 +192,12 @@ test('coming back to the home page asks for the list again, even if the old conn
 
 test('the list appears and stays current where WebSockets are blocked', async ({
   page,
-  request,
+  context,
 }) => {
   await page.routeWebSocket('**/api/rooms', (socket) => socket.close())
   await page.goto('/')
   const name = uniqueName('Blocked')
-  await request.post('/api/rooms', { data: { name, pin: '1234' } })
+  await create(await context.newPage(), name, '1234')
   await expect(entry(page, name).getByLabel('Private')).toBeVisible({ timeout: 8000 })
 
   await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))

@@ -44,9 +44,15 @@ function HowItWorksPage() {
 
       <LegalSection title="When does a chat room close?">
         <p>
-          A room closes after five minutes without a message. Every message starts those five
-          minutes again, but no room stays open for longer than one hour after it was created. If
-          you need more time, create a new room.
+          A room closes as soon as the last person leaves it. It also closes after five minutes
+          without a message. Every message starts those five minutes again, but no room stays open
+          for longer than one hour after it was created. If you need more time, create a new room.
+        </p>
+        <p>
+          Pressing the logo or the back button counts as leaving. If the last person closes the tab,
+          refreshes the page or loses the connection, the room leaves the home page at once but
+          waits one minute for someone to return. To send the link from another app, keep the room
+          open.
         </p>
       </LegalSection>
 

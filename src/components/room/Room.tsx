@@ -182,8 +182,8 @@ function RoomClosed() {
         This room is closed
       </h1>
       <p className="max-w-xl text-lg text-balance">
-        Rooms close after five minutes without a message, or one hour after they start. If this one
-        should be open, check its name.
+        Rooms close when everyone has left, after five minutes without a message, or one hour after
+        they start. If this one should be open, check its name.
       </p>
       <RoomStarter />
     </RedPage>

@@ -5,12 +5,13 @@ import { Header } from '@/components/Header'
 /** A whole screen for one thing to do: create a room, enter a PIN, or leave a closed room. */
 export function RedPage({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-primary text-primary-foreground">
-      <Header className="border-transparent" />
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10 text-center sm:px-6">
+    <div className="grid min-h-dvh grid-cols-1 grid-rows-[1fr_auto_1fr] bg-primary text-primary-foreground">
+      {/* The rows above and below are equally high, which puts the content in the middle of the screen */}
+      <Header className="self-start border-transparent" />
+      <main className="flex flex-col items-center justify-center gap-6 px-4 py-10 text-center sm:px-6">
         {children}
-        <LegalNote />
       </main>
+      <LegalNote />
     </div>
   )
 }
@@ -19,7 +20,7 @@ export function RedPage({ children }: { children: ReactNode }) {
 function LegalNote() {
   // New tabs, so that reading them does not leave the page
   return (
-    <p className="text-center text-xs text-balance">
+    <footer className="self-end px-4 pb-6 text-center text-xs text-balance">
       By using a room, you agree to our{' '}
       <Link to="/terms" target="_blank" className="underline underline-offset-2">
         Terms
@@ -29,6 +30,6 @@ function LegalNote() {
         Privacy Policy
       </Link>
       .
-    </p>
+    </footer>
   )
 }

@@ -56,9 +56,9 @@ function AnonymousChatRoomPage() {
           write from their own phone. Nobody has to install or register anything first.
         </p>
         <p>
-          The room closes one hour after you create it, or earlier if nobody writes for five
-          minutes. For a longer session, open a second room at the break. Copy the questions you
-          want to keep before the room closes.
+          The room closes one hour after you create it, or earlier if nobody writes for five minutes
+          or everyone leaves. For a longer session, open a second room at the break. Copy the
+          questions you want to keep before the room closes.
         </p>
       </LegalSection>
       <LegalSection title="What is not allowed">

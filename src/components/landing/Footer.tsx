@@ -11,8 +11,8 @@ export function Footer() {
           </div>
           <p>
             OTC is short for One Time Chat. Create a temporary chat room, share its name and talk,
-            with no sign-up. A room closes after five minutes without a message, and always within
-            an hour.
+            with no sign-up. A room closes when everyone has left, after five minutes without a
+            message, and always within an hour.
           </p>
           <p className="text-sm text-muted-foreground">
             Anyone can join a public room from the home page and read its messages. A private room

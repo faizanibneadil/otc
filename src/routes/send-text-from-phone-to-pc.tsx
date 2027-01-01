@@ -59,8 +59,8 @@ function SendTextFromPhoneToPcPage() {
           Anyone can read a public room, and messages are not end-to-end encrypted. For passwords,
           use a password manager that runs on both devices. On a shared or public computer, use a
           private window, or delete the page from the browser history when you are done. Closing the
-          tab is not enough, because the link in the history opens the room again until it closes,
-          five minutes after the last message.
+          tab is not enough, because the link in the history opens the room again until it closes:
+          one minute after the last device is gone, or five minutes after the last message.
         </p>
       </LegalSection>
       <LegalSection title="If you do this every day">

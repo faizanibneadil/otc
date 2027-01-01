@@ -458,6 +458,14 @@ test('joining has a screen of its own, which says what to do when it takes long'
   await page.clock.runFor(9000)
   await expect(page.getByRole('status')).toContainText('try another network')
 
+  // In the middle of the screen, with only the line about the terms at the bottom
+  const { width, height } = page.viewportSize()!
+  const content = (await page.getByRole('main').boundingBox())!
+  expect(content.x + content.width / 2).toBeCloseTo(width / 2, 0)
+  expect(content.y + content.height / 2).toBeCloseTo(height / 2, 0)
+  const terms = (await page.getByRole('contentinfo').boundingBox())!
+  expect(terms.y + terms.height).toBeCloseTo(height, 0)
+
   blocked = false
   await page.clock.runFor(10_000)
   await expect(input(page)).toBeFocused()

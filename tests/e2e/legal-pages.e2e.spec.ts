@@ -119,7 +119,7 @@ for (const [name, title] of [
     await page.goto('/room/zzzzzzzzzz')
     await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
     const opened = page.waitForEvent('popup')
-    await page.getByRole('main').getByRole('link', { name }).click()
+    await page.getByRole('contentinfo').getByRole('link', { name }).click()
     await expect(await opened).toHaveTitle(`${title} | OTC`)
   })
 }

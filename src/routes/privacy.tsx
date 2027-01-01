@@ -39,20 +39,21 @@ function PrivacyPage() {
           random name of its sender.
         </p>
         <p>
-          The name of every open room, and whether it is private, is shown to everyone on the home
-          page. Anyone can join a public room, read its messages, including the earlier ones, and
-          copy them. A private room stores the PIN its creator chose, lets in only people who enter
-          it, and shows it to everyone inside. Messages are encrypted on their way to and from our
-          server, but they are not end-to-end encrypted: they are stored in a form that we and our
-          hosting provider could technically read. Do not send passwords, card numbers or other
-          secrets.
+          The name of every room with someone in it, and whether it is private, is shown to everyone
+          on the home page. Anyone can join a public room, read its messages, including the earlier
+          ones, and copy them. A private room stores the PIN its creator chose, lets in only people
+          who enter it, and shows it to everyone inside. Messages are encrypted on their way to and
+          from our server, but they are not end-to-end encrypted: they are stored in a form that we
+          and our hosting provider could technically read. Do not send passwords, card numbers or
+          other secrets.
         </p>
         <p>
-          A room closes five minutes after its last message, or five minutes after it was created if
-          nobody writes. It always closes one hour after it was created. The room then deletes its
-          messages, names and PIN, and it is taken off the home page. Our hosting provider keeps a
-          recovery history of the storage for up to 30 days, so deleted messages, names and PINs may
-          remain recoverable for that time.
+          A room closes when the last person leaves it, or one minute later if they only closed the
+          tab or lost the connection. It also closes five minutes after its last message, or five
+          minutes after it was created if nobody writes. It always closes one hour after it was
+          created. The room then deletes its messages, names and PIN, and it is taken off the home
+          page. Our hosting provider keeps a recovery history of the storage for up to 30 days, so
+          deleted messages, names and PINs may remain recoverable for that time.
         </p>
       </LegalSection>
 

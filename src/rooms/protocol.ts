@@ -3,7 +3,7 @@
 export const MAX_MESSAGE_LENGTH = 2000
 
 /** In a room's whole life, voice messages included. One more ends the room. */
-export const MAX_ROOM_MESSAGES = 500
+export const MAX_ROOM_MESSAGES = 10
 
 export const MAX_VOICE_SECONDS = 60
 

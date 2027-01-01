@@ -39,6 +39,13 @@ function PrivacyPage() {
           random name of its sender.
         </p>
         <p>
+          Voice messages are different. The browser asks for your permission before it uses the
+          microphone, and records only while you record a message. Our server passes the recording
+          on to the people who are in the room at that moment and does not store it. The room only
+          keeps a note that a voice message was sent, when and by whom. The recording stays in the
+          open pages of the people who received it until they close or refresh them.
+        </p>
+        <p>
           The name of every room with someone in it, and whether it is private, is shown to everyone
           on the home page. Anyone can join a public room, read its messages, including the earlier
           ones, and copy them. A private room stores the PIN its creator chose, lets in only people

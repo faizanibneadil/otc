@@ -29,12 +29,15 @@ const RATE_PERIOD = 10_000
 const SENDER_LIMIT = 10
 const NETWORK_LIMIT = 50
 const ROOM_LIMIT = 100
+/** A voice message counts as this many, because everyone in the room has to download it. */
+const VOICE_COST = 5
 
 // Wrong PINs allowed per network in a minute, and in the room's whole life. Everyone can see the
 // room on the home page, so without the second limit many networks together could try all 10,000.
 const NETWORK_PIN_LIMIT = 10
 const ROOM_PIN_LIMIT = 100
 
+type StoredMessage = Omit<ChatMessage, 'voice'>
 type Participant = { senderId: string; name: string; network?: string }
 type Attempt = { network?: string; sentAt: number }
 type Send = Attempt & { senderId: string }
@@ -128,13 +131,19 @@ export class ChatRoom extends Server {
     const event = parseClientEvent(data)
     if (!event) return
 
-    const retryAfter = await this.takeSendSlot(connection.state)
+    const retryAfter = await this.takeSendSlot(
+      connection.state,
+      event.type === 'voice' ? VOICE_COST : 1,
+    )
+    // A voice message is saved without its audio, so that the history shows that there was one
+    const text = event.type === 'voice' ? '' : event.text
     if (retryAfter > 0) {
-      return send(connection, { type: 'rate-limited', text: event.text, retryAfter })
+      return send(connection, { type: 'rate-limited', text, retryAfter })
     }
     if (!this.expiresAt) return endConnection(connection)
 
-    const message = this.saveMessage(connection.state, event.text)
+    const message: ChatMessage = this.saveMessage(connection.state, text)
+    if (event.type === 'voice') message.voice = event.voice
     this.announce({ type: 'message', message, expiresAt: this.expiresAt })
   }
 
@@ -228,22 +237,22 @@ export class ChatRoom extends Server {
     return PIN_NEEDED_CODE
   }
 
-  /** Counts one message towards the limits. Returns 0, or the milliseconds to wait if it is refused. */
-  private async takeSendSlot({ senderId, network }: Participant) {
+  /** Counts a message `cost` times towards the limits. Returns 0, or the milliseconds to wait if it is refused. */
+  private async takeSendSlot({ senderId, network }: Participant, cost: number) {
     const now = Date.now()
     this.recentSends = this.recentSends.filter(({ sentAt }) => sentAt > now - RATE_PERIOD)
     const bySender = this.recentSends.filter((sent) => sent.senderId === senderId)
     const byNetwork = this.recentSends.filter((sent) => network && sent.network === network)
     const wait = Math.max(
-      waitFor(bySender, SENDER_LIMIT, now),
-      waitFor(byNetwork, NETWORK_LIMIT, now),
-      waitFor(this.recentSends, ROOM_LIMIT, now),
+      waitFor(bySender, SENDER_LIMIT - cost + 1, now),
+      waitFor(byNetwork, NETWORK_LIMIT - cost + 1, now),
+      waitFor(this.recentSends, ROOM_LIMIT - cost + 1, now),
     )
     if (wait > 0) return wait
 
     // Counted before the check below finishes, so messages sent all at once cannot slip through
     const sending = { senderId, network, sentAt: now }
-    this.recentSends.push(sending)
+    this.recentSends.push(...Array<Send>(cost).fill(sending))
     // The same network can be busy in other rooms too
     if (await isWithinLimit(env.MESSAGE_LIMIT, network)) return 0
 
@@ -279,7 +288,7 @@ export class ChatRoom extends Server {
 
   private saveMessage({ senderId, name }: Participant, text: string) {
     return this.ctx.storage.sql
-      .exec<ChatMessage>(
+      .exec<StoredMessage>(
         'INSERT INTO messages (senderId, senderName, text, sentAt) VALUES (?, ?, ?, ?) RETURNING *',
         senderId,
         name,
@@ -291,7 +300,7 @@ export class ChatRoom extends Server {
 
   private recentMessages() {
     return this.ctx.storage.sql
-      .exec<ChatMessage>('SELECT * FROM messages ORDER BY id DESC LIMIT ?', HISTORY_LIMIT)
+      .exec<StoredMessage>('SELECT * FROM messages ORDER BY id DESC LIMIT ?', HISTORY_LIMIT)
       .toArray()
       .reverse()
   }

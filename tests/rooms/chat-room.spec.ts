@@ -6,6 +6,7 @@ import {
   LEFT_CODE,
   MAX_KEY_LENGTH,
   MAX_MESSAGE_LENGTH,
+  MAX_VOICE_LENGTH,
   type OpenRoom,
   parseRoomId,
   PIN_NEEDED_CODE,
@@ -74,6 +75,8 @@ async function connect(
     refused: () => all('rate-limited'),
     people: () => all('people').at(-1)?.count,
     closeCode: () => closeCode,
+    sayVoice: (audio: string, seconds: unknown = 3) =>
+      socket.send(JSON.stringify({ type: 'voice', voice: { audio, seconds } })),
     say: (text: string) => socket.send(JSON.stringify({ type: 'message', text })),
   }
 }
@@ -386,6 +389,64 @@ describe('messages', () => {
     // Ali's messages are handled in order, so by now all the invalid ones have been
     expect((await say(ali, 'still connected')).message.id).toBe(1)
     expect(ali.texts()).toEqual(['still connected'])
+  })
+})
+
+describe('voice messages', () => {
+  const audio = 'data:audio/mp4;base64,AAAA'
+
+  test('reach everyone in the room, but are not stored', async () => {
+    const roomId = await createRoom()
+    const [ali, sara] = [await join(roomId), await join(roomId)]
+    setMinute(3)
+    ali.sayVoice(audio)
+    for (const person of [ali, sara]) {
+      await vi.waitFor(() => expect(person.texts()).toEqual(['']))
+      expect(person.lastMessage().message.voice).toEqual({ audio, seconds: 3 })
+      expect(person.lastMessage().expiresAt).toBe(START + 8 * MINUTE)
+    }
+
+    const { messages } = (await join(roomId)).welcome
+    expect(messages).toHaveLength(1)
+    expect(messages[0].text).toBe('')
+    expect(messages[0].voice).toBeUndefined()
+    await runInDurableObject(stubOf(roomId), (_, { storage }) => {
+      const rows = storage.sql.exec('SELECT * FROM messages').toArray()
+      expect(JSON.stringify(rows)).not.toContain('base64')
+    })
+  })
+
+  test('as long as the limit arrive whole', async () => {
+    const ali = await join(await createRoom())
+    const prefix = 'data:audio/webm;base64,'
+    const longest = prefix + 'A'.repeat(Math.floor((MAX_VOICE_LENGTH - prefix.length) / 4) * 4)
+    ali.sayVoice(longest)
+    await vi.waitFor(() => expect(ali.texts()).toHaveLength(1))
+    expect(ali.lastMessage().message.voice!.audio === longest).toBe(true)
+  })
+
+  test('that are invalid are ignored', async () => {
+    const ali = await join(await createRoom())
+    ali.sayVoice('https://example.com/a.mp4')
+    ali.sayVoice('data:text/html;base64,AAAA')
+    ali.sayVoice('data:audio/mp4;base64,')
+    ali.sayVoice('data:audio/mp4;base64,AAAAA')
+    ali.sayVoice('data:audio/mp4;base64,AA A')
+    ali.sayVoice('data:audio/mp4;base64,' + 'AAAA'.repeat(MAX_VOICE_LENGTH / 4))
+    ali.sayVoice(audio, 0)
+    ali.sayVoice(audio, 61)
+    ali.sayVoice(audio, '3')
+    ali.socket.send(JSON.stringify({ type: 'voice', voice: null }))
+    await say(ali, 'still here')
+    expect(ali.texts()).toEqual(['still here'])
+  })
+
+  test('count as five messages towards the limit', async () => {
+    const ali = await join(await createRoom())
+    for (let n = 1; n <= 3; n++) ali.sayVoice(audio)
+    await vi.waitFor(() => expect(ali.refused()).toHaveLength(1))
+    expect(ali.refused()[0]).toMatchObject({ text: '', retryAfter: 10_000 })
+    expect(ali.texts()).toHaveLength(2)
   })
 })
 

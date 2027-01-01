@@ -194,12 +194,22 @@ test('the list appears and stays current where WebSockets are blocked', async ({
   page,
   context,
 }) => {
+  let polls = 0
+  page.on('request', (request) => void (request.url().endsWith('/api/rooms') && polls++))
   await page.routeWebSocket('**/api/rooms', (socket) => socket.close())
-  await page.goto('/')
   const name = uniqueName('Blocked')
-  await create(await context.newPage(), name, '1234')
-  await expect(entry(page, name).getByLabel('Private')).toBeVisible({ timeout: 8000 })
+  const inside = await context.newPage()
+  await create(inside, name, '1234')
+  await expect(inside.getByText('1 person')).toBeVisible()
+  await page.clock.install()
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.clock.runFor(4000)
+  await expect(entry(page, name).getByLabel('Private')).toBeVisible()
 
   await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))
-  await expect(page.getByRole('region', { name: 'Open rooms' })).toHaveCount(0, { timeout: 8000 })
+  await page.clock.runFor(21_000)
+  await expect(page.getByRole('region', { name: 'Open rooms' })).toHaveCount(0)
+  // Each one counts towards the daily requests of the hosting plan
+  await page.clock.runFor(60_000)
+  expect(polls).toBeLessThanOrEqual(5)
 })

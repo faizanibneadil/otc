@@ -107,6 +107,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
           case 'welcome':
             failures = 0
             joined = true
+            url.searchParams.set('createdAt', `${event.createdAt}`)
             askServerRef.current = () => reconnect(0)
             clockOffset = Date.now() - event.now
             ownId = event.senderId

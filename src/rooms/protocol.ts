@@ -46,6 +46,8 @@ export type ServerEvent =
       /** Only in a private room, so that anyone inside can pass it on. */
       pin?: string
       messages: ChatMessage[]
+      /** Sent back as `createdAt` in the address when reconnecting, so a new room with the same name refuses it. */
+      createdAt: number
       expiresAt: number
       now: number
     }

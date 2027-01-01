@@ -1,22 +1,24 @@
 import { exports } from 'cloudflare:workers'
+import { randomRoomName } from '@/rooms/names.server'
+import { parseRoomId } from '@/rooms/protocol'
 
-// 32 characters that are hard to mix up when read aloud or typed (no i, l, o, u)
-const ID_ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz'
-const ID_LENGTH = 10
+/** Returns the new room's ID, or null if an open room already has the name. Picks a name if none is given. */
+export async function createRoom(roomId?: string, pin?: string) {
+  if (roomId) return (await getRoom(roomId).create(pin)) ? roomId : null
 
-export async function createRoom() {
-  const roomId = generateRoomId()
-  await getRoom(roomId).create()
-  return roomId
+  for (let attempt = 1; ; attempt++) {
+    // A number after five taken names, so that it ends however many rooms are open
+    const name = randomRoomName() + (attempt > 5 ? ` ${attempt}` : '')
+    const randomId = parseRoomId(name)!
+    if (await getRoom(randomId).create(pin)) return randomId
+  }
 }
 
 export function getRoom(roomId: string) {
-  // Phone keyboards like to capitalise the first letter
-  return exports.ChatRoom.getByName(roomId.toLowerCase())
+  return exports.ChatRoom.getByName(roomId)
 }
 
-/** The ID is the only key to a room, so it must be impossible to guess (50 random bits). */
-function generateRoomId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH))
-  return Array.from(bytes, (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join('')
+/** The one list of open rooms. */
+export function getLobby() {
+  return exports.Lobby.getByName('lobby')
 }

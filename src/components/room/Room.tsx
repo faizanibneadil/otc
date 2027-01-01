@@ -12,29 +12,43 @@ import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
 import { InstallBubble } from '@/components/landing/InstallBubble'
 import { RoomStarter } from '@/components/landing/RoomStarter'
-import { useCreateRoom } from '@/components/landing/useCreateRoom'
 import { Countdown } from '@/components/room/Countdown'
 import { CopyLinkButton } from '@/components/room/CopyLinkButton'
 import { MessageList } from '@/components/room/MessageList'
+import { PinInput } from '@/components/room/PinInput'
+import { RoomAvatar } from '@/components/room/RoomAvatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { MAX_MESSAGE_LENGTH } from '@/rooms/protocol'
+import { MAX_MESSAGE_LENGTH, roomName } from '@/rooms/protocol'
 import { useChatRoom } from '@/rooms/useChatRoom'
 
-export function Room({ roomId }: { roomId: string }) {
-  const room = useChatRoom(roomId)
+type RoomProps = { roomId: string; createdPin?: string }
+
+export function Room({ roomId, createdPin }: RoomProps) {
+  const room = useChatRoom(roomId, createdPin)
   const { status, senderId, name, peopleCount, closesAt, draft, waitSeconds } = room
   const scrollerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const hydrated = useHydrated()
+  const locked = room.pinProblem !== undefined
   // Not autoFocus: that would focus the input while it is still read-only
   useEffect(() => {
-    if (hydrated) inputRef.current?.focus()
-  }, [hydrated])
+    if (hydrated && !locked) inputRef.current?.focus()
+  }, [hydrated, locked])
   useScrollAnchor(scrollerRef, room.messages)
 
   if (status === 'ended') return <RoomClosed />
+  if (room.pinProblem) {
+    return (
+      <PinForm
+        roomId={roomId}
+        problem={room.pinProblem}
+        checking={status === 'connecting'}
+        onSubmit={room.enterPin}
+      />
+    )
+  }
 
   const tooLong = draft.trim().length > MAX_MESSAGE_LENGTH
   const canSend = status === 'open' && !waitSeconds && !tooLong
@@ -62,6 +76,12 @@ export function Room({ roomId }: { roomId: string }) {
     notice = (
       <>
         You are <span className="font-medium">{name}</span>
+        {room.pin && (
+          <>
+            {' '}
+            · Room PIN <span className="font-medium select-all">{room.pin}</span>
+          </>
+        )}
       </>
     )
   }
@@ -72,10 +92,9 @@ export function Room({ roomId }: { roomId: string }) {
         compact
         className="border-transparent bg-primary px-4 py-3 text-primary-foreground sm:px-6"
         nav={
-          <div className="flex items-center gap-2 text-sm sm:gap-5">
-            <h1 className="room-id font-medium">
-              <span className="max-sm:sr-only">Room </span>
-              <span className="select-all">{roomId}</span>
+          <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-5">
+            <h1 title={roomName(roomId)} className="room-id truncate font-medium select-all">
+              {roomName(roomId)}
             </h1>
             {peopleCount !== undefined && (
               <span className="flex items-center gap-1.5 tabular-nums">
@@ -161,22 +180,85 @@ function useScrollAnchor(scrollerRef: RefObject<HTMLDivElement | null>, messages
   }, [scrollerRef, messages])
 }
 
-function RoomClosed() {
+function RedPage({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-primary text-primary-foreground">
       <Header className="border-transparent" />
       <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10 text-center sm:px-6">
-        <h1 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl">
-          This room is closed
-        </h1>
-        <p className="max-w-xl text-lg text-balance">
-          Rooms close after five minutes without a message, or one hour after they start. If this
-          one should be open, check its ID.
-        </p>
-        <RoomStarter {...useCreateRoom()} />
+        {children}
         <LegalNote />
       </main>
     </div>
+  )
+}
+
+function RoomClosed() {
+  return (
+    <RedPage>
+      <h1 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl">
+        This room is closed
+      </h1>
+      <p className="max-w-xl text-lg text-balance">
+        Rooms close after five minutes without a message, or one hour after they start. If this one
+        should be open, check its name.
+      </p>
+      <RoomStarter />
+    </RedPage>
+  )
+}
+
+const pinErrors = {
+  missing: undefined,
+  wrong: 'That PIN is not right.',
+  'too-many': 'Too many wrong PINs. Wait a minute and try again, or ask for a new room.',
+}
+
+type PinFormProps = {
+  roomId: string
+  problem: keyof typeof pinErrors
+  checking: boolean
+  onSubmit: (pin: string) => void
+}
+
+/** The door of a private room, for people from the home page and from a shared link. */
+function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
+  const error = !checking && pinErrors[problem]
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!checking) onSubmit(String(new FormData(event.currentTarget).get('pin')))
+  }
+
+  return (
+    <RedPage>
+      <RoomAvatar roomId={roomId} className="size-24" />
+      <h1 className="max-w-full font-heading text-4xl font-bold tracking-tight text-balance wrap-break-word md:text-5xl">
+        {roomName(roomId)}
+      </h1>
+      <p className="max-w-xl text-lg text-balance">
+        This room is private. Ask the person who created it for the PIN.
+      </p>
+      <form
+        onSubmit={submit}
+        className="w-full max-w-sm rounded-[2rem] bg-card p-3 text-card-foreground shadow-xl shadow-black/15"
+      >
+        <div className="flex gap-2">
+          <PinInput
+            aria-label="PIN"
+            placeholder="PIN"
+            autoFocus
+            aria-invalid={Boolean(error)}
+            aria-describedby="pin-error"
+          />
+          <Button type="submit" size="xl" disabled={checking} focusableWhenDisabled>
+            Join room
+          </Button>
+        </div>
+        <p id="pin-error" role="alert" className="px-3 text-sm text-destructive not-empty:pt-3">
+          {error}
+        </p>
+      </form>
+    </RedPage>
   )
 }
 

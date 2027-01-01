@@ -22,6 +22,7 @@ async function ownName(page: Page) {
 async function createRoom(page: Page) {
   await page.goto('/', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   return new URL(page.url()).pathname.replace('/room/', '')
 }
@@ -30,7 +31,7 @@ async function createRoom(page: Page) {
 async function joinRoom(browser: Browser, typed: string) {
   const page = await (await browser.newContext()).newPage()
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByLabel('Room ID').first().fill(typed)
+  await page.getByLabel('Room name').first().fill(typed)
   await page.getByRole('button', { name: 'Join room' }).first().click()
   await expect(sendButton(page)).toBeEnabled()
   return page
@@ -84,6 +85,7 @@ test('two people chat in a room, and own messages stay own after a refresh', asy
 }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 
   const friend = await (await browser.newContext()).newPage()
@@ -133,7 +135,7 @@ for (const [arrival, arrive] of [
     'joining by ID',
     async (page: Page, roomId: string) => {
       await page.goto('/', { waitUntil: 'networkidle' })
-      await page.getByLabel('Room ID').first().fill(roomId)
+      await page.getByLabel('Room name').first().fill(roomId)
       await page.getByRole('button', { name: 'Join room' }).first().click()
     },
   ],
@@ -325,12 +327,13 @@ test('an unknown room is closed, and a new one can be started there', async ({ p
   expect(await behind(page.getByRole('main'))).toBe('plain')
   expect(await lowestContrast(page.locator('body'))).toBeGreaterThanOrEqual(4.5)
   await page.getByRole('button', { name: 'Create a new room' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   await expect(page).not.toHaveURL('/room/0000000000')
 })
 
-test('a link that is not a room ID gets the 404 page', async ({ page }) => {
-  const response = await page.goto('/room/hello')
+test('a link that cannot be a room name gets the 404 page', async ({ page }) => {
+  const response = await page.goto('/room/!!')
   expect(response?.status()).toBe(404)
   await expect(page).toHaveTitle('Page not found | OTC')
 })
@@ -428,6 +431,7 @@ test('a room that is still open stays open when the time shown has run out', asy
   await page.clock.install()
   await page.goto('/', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 
   // Like a phone that was locked and missed the messages that kept the room open

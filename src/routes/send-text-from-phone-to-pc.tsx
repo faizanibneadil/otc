@@ -24,12 +24,12 @@ function SendTextFromPhoneToPcPage() {
       <LegalSection title="From phone to computer, step by step">
         <ol className="flex list-decimal flex-col gap-2 pl-5">
           <li>
-            On the computer, open otc.devslix.com and <Link to="/">create a room</Link>. Its ID is
-            at the top of the page.
+            On the computer, open otc.devslix.com and <Link to="/">create a room</Link>. Choose
+            Private and a PIN, or others can read what you send. The room&rsquo;s name is at the top
+            of the page.
           </li>
           <li>
-            On the phone, open otc.devslix.com, type the 10 characters of the ID and press Join
-            room.
+            On the phone, open otc.devslix.com, pick the room under Open rooms and enter the PIN.
           </li>
           <li>
             Paste your text on the phone and press Send. It appears on the computer, where you can
@@ -55,11 +55,11 @@ function SendTextFromPhoneToPcPage() {
       </LegalSection>
       <LegalSection title="Do not send passwords this way">
         <p>
-          Anyone who has the room ID can read the room, and messages are not end-to-end encrypted.
-          For passwords, use a password manager that runs on both devices. On a shared or public
-          computer, use a private window, or delete the page from the browser history when you are
-          done. Closing the tab is not enough, because the link in the history opens the room again
-          until it closes, five minutes after the last message.
+          Anyone can read a public room, and messages are not end-to-end encrypted. For passwords,
+          use a password manager that runs on both devices. On a shared or public computer, use a
+          private window, or delete the page from the browser history when you are done. Closing the
+          tab is not enough, because the link in the history opens the room again until it closes,
+          five minutes after the last message.
         </p>
       </LegalSection>
       <LegalSection title="If you do this every day">

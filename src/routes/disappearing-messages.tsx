@@ -28,8 +28,9 @@ function DisappearingMessagesPage() {
           do not have to switch anything on, and nobody in the room can turn it off.
         </p>
         <p>
-          Everything goes at once: the messages of every person, and the room ID with them. Opening
-          the old link only shows that the room is closed.
+          Everything goes at once: the messages of every person, and the room&rsquo;s place on the
+          home page. The old link then shows that the room is closed, or a new and empty room if
+          someone has used the same name again.
         </p>
       </LegalSection>
       <LegalSection title="What can remain">

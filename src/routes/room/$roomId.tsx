@@ -1,6 +1,6 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
+import { createFileRoute, notFound, useLocation } from '@tanstack/react-router'
 import { Room } from '@/components/room/Room'
-import { parseRoomId } from '@/rooms/protocol'
+import { parseRoomId, roomName } from '@/rooms/protocol'
 
 export const Route = createFileRoute('/room/$roomId')({
   loader: ({ params }) => {
@@ -12,8 +12,8 @@ export const Route = createFileRoute('/room/$roomId')({
     loaderData
       ? {
           meta: [
-            { title: `Room ${loaderData} | OTC` },
-            // The link is the only key to a room, so keep it out of search results
+            { title: `${roomName(loaderData)} | OTC` },
+            // A room is gone within an hour, so keep it out of search results
             { name: 'robots', content: 'noindex' },
             // Android: shrink the page above the keyboard instead of sliding it under
             {
@@ -28,5 +28,7 @@ export const Route = createFileRoute('/room/$roomId')({
 
 function RoomPage() {
   const roomId = Route.useLoaderData()
-  return <Room key={roomId} roomId={roomId} />
+  const { pin, createdAt } = useLocation({ select: ({ state }) => state })
+  // createdAt: a new room can have the name of the closed one that is on the screen
+  return <Room key={`${roomId} ${createdAt}`} roomId={roomId} createdPin={pin} />
 }

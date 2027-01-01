@@ -138,7 +138,7 @@ for (const [width, height] of [
         page.getByRole('banner').getByRole('button', { name: 'Create room' }),
         title,
         page.getByRole('button', { name: 'Create a new room' }),
-        page.getByLabel('Room ID'),
+        page.getByLabel('Room name'),
         page.getByRole('button', { name: 'Join room' }),
         page.getByRole('contentinfo'),
       ]
@@ -275,7 +275,7 @@ test.describe('on an iPhone', () => {
     await expect(installButton(page)).toBeHidden()
     await page.getByRole('button', { name: 'Got it' }).click()
     // an open dialog would keep the page behind it blocked
-    await page.getByLabel('Room ID').click()
+    await page.getByLabel('Room name').click()
   })
 
   test('there is no button inside the installed app', async ({ page }) => {

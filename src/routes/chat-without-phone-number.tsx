@@ -32,11 +32,13 @@ function ChatWithoutPhoneNumberPage() {
         <ol className="flex list-decimal flex-col gap-2 pl-5">
           <li>
             <Link to="/">Create a room</Link> when you are both ready to talk, because an empty room
-            closes after five minutes without a message.
+            closes after five minutes without a message. Choose Private and a PIN, or any visitor of
+            the home page can join.
           </li>
           <li>
             Press Copy link at the top of the room (a chain icon on small phones), and paste the
-            link where you already talk, such as the messages of the website with the ad.
+            link where you already talk, such as the messages of the website with the ad. Send the
+            PIN with it.
           </li>
           <li>Agree on the price, the place and the time.</li>
           <li>
@@ -49,7 +51,8 @@ function ChatWithoutPhoneNumberPage() {
         <ul>
           <li>
             Neither of you can prove who you are in a room, so a stranger who says they are the
-            seller may be someone else. Send the link only through the ad or profile you trust.
+            seller may be someone else. Send the link and the PIN only through the ad or profile you
+            trust.
           </li>
           <li>
             Never send card numbers, passwords or codes that arrive on your phone. No honest buyer

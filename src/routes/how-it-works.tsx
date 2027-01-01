@@ -29,7 +29,8 @@ function HowItWorksPage() {
           </li>
           <li>
             Choose public or private. Anyone can join a public room. For a private one you choose a
-            4-digit PIN, and people need it to get in.
+            6-digit PIN, and people need it to get in. After four wrong PINs they have to wait ten
+            minutes.
           </li>
           <li>
             Tell people the name or send them the link, and the PIN if there is one. They find the

@@ -60,6 +60,9 @@ export function Room({ roomId, createdPin }: RoomProps) {
   useScrollAnchor(scrollerRef, room.messages)
 
   if (status === 'ended') return <RoomClosed />
+  if (room.pinProblem === 'too-many') {
+    return <PinBlocked roomId={roomId} allowedAt={room.pinAllowedAt} onAllowed={room.allowPin} />
+  }
   if (room.pinProblem) {
     return (
       <PinForm
@@ -170,7 +173,12 @@ export function Room({ roomId, createdPin }: RoomProps) {
                 <span className="max-sm:sr-only">{peopleCount === 1 ? 'person' : 'people'}</span>
               </span>
             )}
-            {closesAt !== undefined && <Countdown closesAt={closesAt} onTimeUp={room.checkEnded} />}
+            {closesAt !== undefined && (
+              <span className="tabular-nums">
+                <span className="max-sm:sr-only">Closes in </span>
+                <Countdown closesAt={closesAt} onTimeUp={room.checkEnded} />
+              </span>
+            )}
             <CopyLinkButton />
           </div>
         }
@@ -339,24 +347,18 @@ function RoomClosed() {
   )
 }
 
-const pinErrors = {
-  missing: undefined,
-  wrong: 'That PIN is not right.',
-  'too-many': 'Too many wrong PINs. Wait a minute and try again, or ask for a new room.',
-}
-
 type PinFormProps = {
   roomId: string
-  problem: keyof typeof pinErrors
+  problem: 'missing' | 'wrong'
   checking: boolean
   onSubmit: (pin: string) => void
 }
 
-/** The door of a private room, for people from the home page and from a shared link. The fourth digit submits. */
+/** The door of a private room, for people from the home page and from a shared link. The last digit submits. */
 function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
   const [pin, setPin] = useState('')
   const [sentPin, setSentPin] = useState('')
-  const error = !checking && !pin && pinErrors[problem]
+  const error = !checking && !pin && problem === 'wrong' && 'That PIN is not right.'
 
   function changePin(typedPin: string) {
     if (checking) return
@@ -382,6 +384,31 @@ function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
         {error}
       </p>
       {checking && <Progress>Checking the PIN…</Progress>}
+    </RedPage>
+  )
+}
+
+type PinBlockedProps = { roomId: string; allowedAt?: number; onAllowed: () => void }
+
+/** After too many wrong PINs, until another one may be tried. */
+function PinBlocked({ roomId, allowedAt, onAllowed }: PinBlockedProps) {
+  return (
+    <RedPage>
+      <RoomHeading roomId={roomId} />
+      <div role="alert" className="flex max-w-xl flex-col gap-3 text-lg text-balance">
+        {allowedAt ? (
+          <>
+            <p>Too many wrong PINs from this device or network. You can try again in</p>
+            {/* Hidden, or a screen reader would read every second out loud */}
+            <p aria-hidden="true" className="text-5xl font-semibold tabular-nums">
+              <Countdown closesAt={allowedAt} onTimeUp={onAllowed} />
+            </p>
+            <p className="sr-only">10 minutes or less.</p>
+          </>
+        ) : (
+          <p>This room got too many wrong PINs, so nobody new can enter. Ask for a new room.</p>
+        )}
+      </div>
     </RedPage>
   )
 }

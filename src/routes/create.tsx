@@ -5,7 +5,7 @@ import { RedPage } from '@/components/RedPage'
 import { PinInput } from '@/components/room/PinInput'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { MAX_ROOM_NAME_LENGTH, parseRoomId, roomName } from '@/rooms/protocol'
+import { MAX_ROOM_NAME_LENGTH, parseRoomId, PIN_LENGTH, roomName } from '@/rooms/protocol'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -154,8 +154,8 @@ function CreateRoomPage() {
         {choosingPin && (
           <>
             <p id={`${id}-pin-help`}>
-              Give these 4 digits to the people you want in the room. You can see them again in the
-              room.
+              Give these {PIN_LENGTH} digits to the people you want in the room. You can see them
+              again in the room.
             </p>
             <PinInput value={pin} onValueChange={setPin} aria-describedby={`${id}-pin-help`} />
           </>

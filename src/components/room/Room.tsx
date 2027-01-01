@@ -19,7 +19,6 @@ import { PinInput } from '@/components/room/PinInput'
 import { RoomAvatar } from '@/components/room/RoomAvatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 import { MAX_MESSAGE_LENGTH, roomName } from '@/rooms/protocol'
 import { useChatRoom } from '@/rooms/useChatRoom'
 
@@ -158,7 +157,6 @@ export function Room({ roomId, createdPin }: RoomProps) {
                 Send
               </Button>
             </div>
-            <LegalNote className="pt-2" />
           </form>
         </main>
         <AdSlot className="mx-0 w-[192px] shrink-0 p-4 max-lg:hidden xl:w-[332px]" />
@@ -263,10 +261,10 @@ function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
 }
 
 /** For people who arrive by a room link and never see the home page footer. */
-function LegalNote({ className }: { className?: string }) {
-  // New tabs, so that reading them does not leave the room
+function LegalNote() {
+  // New tabs, so that reading them does not leave the page
   return (
-    <p className={cn('text-center text-xs text-balance', className)}>
+    <p className="text-center text-xs text-balance">
       By using a room, you agree to our{' '}
       <Link to="/terms" target="_blank" className="underline underline-offset-2">
         Terms

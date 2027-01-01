@@ -15,9 +15,9 @@ export function Footer() {
             an hour.
           </p>
           <p className="text-sm text-muted-foreground">
-            Anyone can join a public room from the home page and read its messages. A private room needs its PIN. Messages are not end-to-end encrypted.
-            They are deleted when the room closes. Our hosting provider, Cloudflare, may keep
-            recovery copies for up to 30 days.
+            Anyone can join a public room from the home page and read its messages. A private room
+            needs its PIN. Messages are not end-to-end encrypted. They are deleted when the room
+            closes. Our Privacy Policy has the details.
           </p>
         </div>
 

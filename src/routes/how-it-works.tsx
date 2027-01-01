@@ -53,9 +53,8 @@ function HowItWorksPage() {
       <LegalSection title="What happens to the messages?">
         <p>
           They are deleted when the room closes, the room leaves the home page, and nobody can open
-          it again. Its name is then free for a new room. Our hosting provider, Cloudflare, may keep
-          recovery copies for up to 30 days. The <Link to="/privacy">Privacy Policy</Link> has the
-          details.
+          it again. Its name is then free for a new room. Our hosting provider may keep recovery
+          copies for up to 30 days. The <Link to="/privacy">Privacy Policy</Link> has the details.
         </p>
       </LegalSection>
 

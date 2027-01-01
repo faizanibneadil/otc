@@ -9,7 +9,7 @@ test.beforeEach(async ({ context }) => {
 })
 
 const uniqueName = (start: string) => `${start} ${Math.random().toString(36).slice(2, 8)}`
-const pinInput = (within: Page | Locator) => within.getByLabel('PIN, 4 digits')
+const pinInput = (within: Page | Locator) => within.getByLabel('PIN, 6 digits')
 const entry = (page: Page, name: string) =>
   page
     .getByRole('region', { name: 'Open rooms' })
@@ -76,8 +76,8 @@ test('a private room lets its creator in and asks everyone else for the PIN', as
 }) => {
   const visitor = await openHome(browser)
   const name = uniqueName('Private')
-  await create(page, name, '0427')
-  await expect(page.getByRole('status')).toContainText('Room PIN 0427')
+  await create(page, name, '042731')
+  await expect(page.getByRole('status')).toContainText('Room PIN 042731')
   await page.getByLabel('Message', { exact: true }).fill('a secret')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByRole('log')).toContainText('a secret')
@@ -86,14 +86,14 @@ test('a private room lets its creator in and asks everyone else for the PIN', as
   await entry(visitor, name).click()
   const pin = pinInput(visitor)
   await expect(pin).toBeFocused()
-  // The fourth digit submits by itself
-  await pin.pressSequentially('1111')
+  // The last digit submits by itself
+  await pin.pressSequentially('111111')
   await expect(visitor.getByRole('alert')).toHaveText('That PIN is not right.')
   await expect(pin).toHaveValue('')
   await expect(pin).toBeFocused()
   await expect(visitor.getByText('a secret')).toHaveCount(0)
 
-  await pin.pressSequentially('0427')
+  await pin.pressSequentially('042731')
   await expect(visitor.getByRole('log')).toContainText('a secret')
   await expect(visitor.getByLabel('Message', { exact: true })).toBeFocused()
 
@@ -106,12 +106,35 @@ test('a private room lets its creator in and asks everyone else for the PIN', as
   await expect(pinInput(invited)).toBeVisible()
 })
 
+test('after four wrong PINs the screen counts down until the next try', async ({
+  page,
+  browser,
+}) => {
+  await create(page, uniqueName('Guess'), '123456')
+  await expect(page.getByRole('status')).toContainText('Room PIN')
+  const visitor = await (await browser.newContext()).newPage()
+  await visitor.clock.install()
+  await visitor.goto(page.url())
+  for (let n = 1; n <= 4; n++) {
+    await expect(pinInput(visitor)).toHaveValue('')
+    await pinInput(visitor).pressSequentially('000000')
+    await expect(visitor.getByRole('alert')).toContainText(n < 4 ? 'not right' : 'Too many')
+  }
+  await expect(visitor.getByText(/^(10:00|9:5\d)$/)).toBeVisible()
+  await expect(pinInput(visitor)).toHaveCount(0)
+  await visitor.reload()
+  await expect(visitor.getByRole('alert')).toContainText('Too many')
+
+  await visitor.clock.runFor(10 * 60_000 + 2000)
+  await expect(pinInput(visitor)).toBeFocused()
+})
+
 test('a taken name is explained, and another one works', async ({ page }) => {
   const name = uniqueName('Taken')
   await create(page, name)
   await expect(page.getByText('1 person')).toBeVisible()
   // Also found out on the PIN screen, which leads back to the name
-  await create(page, name.toUpperCase(), '1234')
+  await create(page, name.toUpperCase(), '123456')
   await expect(page.getByText('is already open. Choose another name.')).toBeVisible()
   await expect(page.getByLabel('Name (optional)')).toBeFocused()
   await page.getByLabel('Name (optional)').fill(`${name} 2`)
@@ -146,7 +169,7 @@ test('a room can be opened again under the same name from its closed page', asyn
 for (const width of [320, 1280]) {
   test(`the list and the create screen fit ${width}px`, async ({ page, context }) => {
     const inside = await context.newPage()
-    await create(inside, uniqueName('W'.repeat(20)), '1234')
+    await create(inside, uniqueName('W'.repeat(20)), '123456')
     await expect(inside.getByText('1 person')).toBeVisible()
     await page.setViewportSize({ width, height: 568 })
     await page.goto('/', { waitUntil: 'networkidle' })
@@ -199,7 +222,7 @@ test('the list appears and stays current where WebSockets are blocked', async ({
   await page.routeWebSocket('**/api/rooms', (socket) => socket.close())
   const name = uniqueName('Blocked')
   const inside = await context.newPage()
-  await create(inside, name, '1234')
+  await create(inside, name, '123456')
   await expect(inside.getByText('1 person')).toBeVisible()
   await page.clock.install()
   await page.goto('/', { waitUntil: 'networkidle' })

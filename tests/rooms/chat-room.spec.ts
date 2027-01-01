@@ -55,8 +55,12 @@ async function connect(
   const socket = response.webSocket!
   const events: ServerEvent[] = []
   let closeCode: number | undefined
+  let closeReason: string | undefined
   socket.addEventListener('message', ({ data }) => void events.push(JSON.parse(data as string)))
-  socket.addEventListener('close', ({ code }) => void (closeCode = code))
+  socket.addEventListener('close', ({ code, reason }) => {
+    closeCode = code
+    closeReason = reason
+  })
   socket.accept()
   sockets.push(socket)
 
@@ -75,6 +79,7 @@ async function connect(
     refused: () => all('rate-limited'),
     people: () => all('people').at(-1)?.count,
     closeCode: () => closeCode,
+    closeReason: () => closeReason,
     sayVoice: (audio: string, seconds: unknown = 3) =>
       socket.send(JSON.stringify({ type: 'voice', voice: { audio, seconds } })),
     say: (text: string) => socket.send(JSON.stringify({ type: 'message', text })),
@@ -167,7 +172,7 @@ describe('room names', () => {
     expect(await createRoom({ name: 'Friday Plans' })).toBe('friday-plans')
     const ali = await join('friday-plans')
     await say(ali, 'hello')
-    expect((await requestRoom({ name: 'friday  PLANS', pin: '1234' })).status).toBe(409)
+    expect((await requestRoom({ name: 'friday  PLANS', pin: '123456' })).status).toBe(409)
     expect((await join('friday-plans')).welcome.messages).toHaveLength(1)
 
     setMinute(5)
@@ -189,9 +194,9 @@ describe('room names', () => {
     'not json',
     '{"name":""}',
     '{"name":5}',
-    '{"name":"ok","pin":1234}',
-    '{"pin":"123"}',
+    '{"name":"ok","pin":123456}',
     '{"pin":"12345"}',
+    '{"pin":"1234567"}',
     '{"pin":null}',
   ])('the invalid request %s creates nothing', async (body) => {
     const response = await exports.default.fetch(url(''), { method: 'POST', body })
@@ -207,16 +212,16 @@ describe('private rooms', () => {
   }
 
   test('only open with the PIN, which people inside can see', async () => {
-    const roomId = await createRoom({ pin: '0427' })
+    const roomId = await createRoom({ pin: '042731' })
     await expectRefused(PIN_NEEDED_CODE, roomId)
-    await expectRefused(PIN_NEEDED_CODE, roomId, 'sara', undefined, '0428')
-    expect((await join(roomId, 'sara', undefined, '0427')).welcome.pin).toBe('0427')
+    await expectRefused(PIN_NEEDED_CODE, roomId, 'sara', undefined, '042732')
+    expect((await join(roomId, 'sara', undefined, '042731')).welcome.pin).toBe('042731')
     expect((await join(await createRoom())).welcome.pin).toBeUndefined()
   })
 
   test('let people back in without the PIN, but nobody else', async () => {
-    const roomId = await createRoom({ pin: '1234' })
-    const ali = await join(roomId, 'ali', undefined, '1234')
+    const roomId = await createRoom({ pin: '123456' })
+    const ali = await join(roomId, 'ali', undefined, '123456')
     ali.socket.close()
     await evictDurableObject(stubOf(roomId))
     await join(roomId, 'ali')
@@ -225,23 +230,47 @@ describe('private rooms', () => {
     await expectRefused(PIN_NEEDED_CODE, roomId, ali.welcome.senderId)
   })
 
-  test('stop one network from guessing for a minute, and nobody else', async () => {
-    const roomId = await createRoom({ pin: '1234' })
-    for (let n = 0; n < 10; n++)
-      await expectRefused(PIN_NEEDED_CODE, roomId, 'x', '1.1.1.1', '0000')
-    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '1.1.1.1', '1234')
-    await join(roomId, 'sara', '2.2.2.2', '1234')
-    setMinute(1)
-    await join(roomId, 'x', '1.1.1.1', '1234')
+  test('make a visitor wait 10 minutes after 4 wrong PINs, and nobody else', async () => {
+    const roomId = await createRoom({ pin: '123456' })
+    const ali = await join(roomId, 'ali', '1.1.1.1', '123456')
+    for (let n = 0; n < 3; n++) {
+      await expectRefused(PIN_NEEDED_CODE, roomId, 'x', '1.1.1.1', '000000')
+    }
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '1.1.1.1', '000000')
+    // A quiet room loses its memory
+    await evictDurableObject(stubOf(roomId))
+    setMinute(4)
+    await say(ali, 'still here')
+    const blocked = await connect(roomId, 'x', '1.1.1.1', '123456')
+    await vi.waitFor(() => expect(blocked.closeReason()).toBe(`${6 * MINUTE}`))
+    // Told so before typing, also from another network
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '9.9.9.9')
+    await join(roomId, 'sara', '1.1.1.1', '123456')
+
+    setMinute(8)
+    await say(ali, 'still here')
+    setMinute(10)
+    await join(roomId, 'x', '1.1.1.1', '123456')
   })
 
-  test('let nobody new in after 100 wrong PINs, also after a pause', async () => {
-    const roomId = await createRoom({ pin: '1234' })
-    await join(roomId, 'ali', '3.3.3.3', '1234')
-    await runInDurableObject(stubOf(roomId), (_, { storage }) => storage.kv.put('wrongPins', 99))
-    await expectRefused(PIN_NEEDED_CODE, roomId, 'x', '1.1.1.1', '0000')
-    await evictDurableObject(stubOf(roomId))
-    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '2.2.2.2', '1234')
+  test('stop a network that poses as many visitors, and nobody else', async () => {
+    const roomId = await createRoom({ pin: '123456' })
+    for (let n = 1; n < 12; n++) {
+      await expectRefused(PIN_NEEDED_CODE, roomId, `x${n}`, '1.1.1.1', '000000')
+    }
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x12', '1.1.1.1', '000000')
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x13', '1.1.1.1', '123456')
+    await join(roomId, 'sara', '2.2.2.2', '123456')
+  })
+
+  test('let nobody new in after 1000 wrong PINs', async () => {
+    const roomId = await createRoom({ pin: '123456' })
+    await join(roomId, 'ali', '3.3.3.3', '123456')
+    await runInDurableObject(stubOf(roomId), (_, { storage }) => storage.kv.put('wrongPins', 999))
+    const last = await connect(roomId, 'x', '1.1.1.1', '000000')
+    await vi.waitFor(() => expect(last.closeCode()).toBe(TOO_MANY_PINS_CODE))
+    expect(last.closeReason()).toBe('')
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '2.2.2.2', '123456')
     await join(roomId, 'ali', '3.3.3.3')
   })
 })
@@ -260,9 +289,9 @@ describe('the list of open rooms', () => {
 
   test('shows public and private rooms right away, without the PIN', async () => {
     const find = await watch()
-    const [open, locked] = [await createRoom(), await createRoom({ pin: '1234' })]
+    const [open, locked] = [await createRoom(), await createRoom({ pin: '123456' })]
     await join(open)
-    await join(locked, 'ali', undefined, '1234')
+    await join(locked, 'ali', undefined, '123456')
     await vi.waitFor(() => {
       expect(find(open)).toEqual({ roomId: open, isPrivate: false })
       expect(find(locked)).toEqual({ roomId: locked, isPrivate: true })
@@ -317,8 +346,8 @@ describe('the list of open rooms', () => {
   })
 
   test('also answers a plain HTTP request, for browsers that block WebSockets', async () => {
-    const roomId = await createRoom({ pin: '1234' })
-    await join(roomId, 'ali', undefined, '1234')
+    const roomId = await createRoom({ pin: '123456' })
+    await join(roomId, 'ali', undefined, '123456')
     await vi.waitFor(async () => {
       const response = await exports.default.fetch(url(''))
       expect(response.headers.get('Cache-Control')).toBe('no-store')

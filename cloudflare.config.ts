@@ -9,7 +9,8 @@ export default defineConfig({
     domains: ['otc.devslix.com'],
     // Gives every branch its own workers.dev address. Without this, `domains` turns them off.
     previewUrls: true,
-    observability: { enabled: true },
+    // Room addresses carry PINs and private keys in their query string
+    observability: { enabled: true, redactQueryString: true },
     env: {
       // All are per IP address. Kept loose because everyone on one WiFi or mobile network can share one.
       ROOM_CREATION_LIMIT: bindings.rateLimit({

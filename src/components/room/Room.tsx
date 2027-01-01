@@ -1,5 +1,4 @@
-import { useHydrated } from '@tanstack/react-router'
-import { Users } from 'lucide-react'
+import { LoaderCircle, Users } from 'lucide-react'
 import {
   type FormEvent,
   type ReactNode,
@@ -21,7 +20,7 @@ import { PinInput } from '@/components/room/PinInput'
 import { RoomAvatar } from '@/components/room/RoomAvatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { MAX_MESSAGE_LENGTH, roomName } from '@/rooms/protocol'
+import { isPin, MAX_MESSAGE_LENGTH, roomName } from '@/rooms/protocol'
 import { useChatRoom } from '@/rooms/useChatRoom'
 
 type RoomProps = { roomId: string; createdPin?: string }
@@ -30,13 +29,6 @@ export function Room({ roomId, createdPin }: RoomProps) {
   const room = useChatRoom(roomId, createdPin)
   const { status, senderId, name, peopleCount, closesAt, draft, waitSeconds } = room
   const scrollerRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const hydrated = useHydrated()
-  const locked = room.pinProblem !== undefined
-  // Not autoFocus: that would focus the input while it is still read-only
-  useEffect(() => {
-    if (hydrated && !locked) inputRef.current?.focus()
-  }, [hydrated, locked])
   useScrollAnchor(scrollerRef, room.messages)
 
   if (status === 'ended') return <RoomClosed />
@@ -50,6 +42,8 @@ export function Room({ roomId, createdPin }: RoomProps) {
       />
     )
   }
+  // Only until the first connection: a drop during the chat keeps the messages on the screen
+  if (!senderId) return <Connecting roomId={roomId} />
 
   const tooLong = draft.trim().length > MAX_MESSAGE_LENGTH
   const canSend = status === 'open' && !waitSeconds && !tooLong
@@ -63,7 +57,7 @@ export function Room({ roomId, createdPin }: RoomProps) {
   }
 
   let notice: ReactNode = null
-  if (status === 'connecting') notice = senderId ? 'Connection lost. Reconnecting…' : 'Connecting…'
+  if (status === 'connecting') notice = 'Connection lost. Reconnecting…'
   else if (waitSeconds) {
     notice = (
       <>
@@ -128,7 +122,7 @@ export function Room({ roomId, createdPin }: RoomProps) {
             role="region"
             className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset sm:px-6"
           >
-            {senderId && <MessageList messages={room.messages} ownId={senderId} />}
+            <MessageList messages={room.messages} ownId={senderId} />
           </div>
 
           <form onSubmit={send} className="px-4 pt-3 pb-4 sm:px-6">
@@ -137,15 +131,13 @@ export function Room({ roomId, createdPin }: RoomProps) {
             </p>
             <div className="flex gap-2">
               <Input
-                ref={inputRef}
+                autoFocus
                 aria-label="Message"
                 placeholder="Message"
                 name="message"
                 dir="auto"
                 autoComplete="off"
                 enterKeyHint="send"
-                // Text typed before the JavaScript has loaded would be lost
-                readOnly={!hydrated}
                 value={draft}
                 onChange={(event) => room.setDraft(event.target.value)}
                 className="h-12 bg-card px-5 md:text-base"
@@ -154,9 +146,8 @@ export function Room({ roomId, createdPin }: RoomProps) {
                 type="submit"
                 size="xl"
                 disabled={!canSend}
-                // Keeps keyboard focus on Send while it waits. Not before the first connection:
-                // until then only a really disabled button stops Enter from reloading the page.
-                focusableWhenDisabled={senderId !== undefined}
+                // Keeps keyboard focus on Send while it waits
+                focusableWhenDisabled
                 // Keeps the input focused, so a phone's keyboard stays open
                 onMouseDown={(event) => event.preventDefault()}
               >
@@ -212,48 +203,82 @@ type PinFormProps = {
   onSubmit: (pin: string) => void
 }
 
-/** The door of a private room, for people from the home page and from a shared link. */
+/** The door of a private room, for people from the home page and from a shared link. The fourth digit submits. */
 function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
   const [pin, setPin] = useState('')
+  const [sentPin, setSentPin] = useState('')
   const error = !checking && !pin && pinErrors[problem]
 
-  function submit(event: FormEvent) {
-    event.preventDefault()
+  function changePin(typedPin: string) {
     if (checking) return
-    onSubmit(pin)
+    if (!isPin(typedPin)) return setPin(typedPin)
+    setSentPin(typedPin)
     setPin('')
+    onSubmit(typedPin)
   }
 
   return (
     <RedPage>
+      <RoomHeading roomId={roomId} />
+      <p className="max-w-xl text-lg text-balance">
+        This room is private. Ask the person who created it for the PIN.
+      </p>
+      <PinInput
+        value={checking ? sentPin : pin}
+        onValueChange={changePin}
+        aria-invalid={Boolean(error)}
+        aria-describedby="pin-error"
+      />
+      <p id="pin-error" role="alert" className="font-medium empty:hidden">
+        {error}
+      </p>
+      {checking && <Progress>Checking the PIN…</Progress>}
+    </RedPage>
+  )
+}
+
+function Connecting({ roomId }: { roomId: string }) {
+  return (
+    <RedPage>
+      <RoomHeading roomId={roomId} />
+      <Progress>Connecting…</Progress>
+    </RedPage>
+  )
+}
+
+function RoomHeading({ roomId }: { roomId: string }) {
+  return (
+    <>
       <RoomAvatar roomId={roomId} className="size-24" />
       <h1 className="max-w-full font-heading text-4xl font-bold tracking-tight text-balance wrap-break-word md:text-5xl">
         {roomName(roomId)}
       </h1>
-      <p className="max-w-xl text-lg text-balance">
-        This room is private. Ask the person who created it for the PIN.
+    </>
+  )
+}
+
+const SLOW_AFTER = 8000
+
+/** Some networks let only a few connections through, so it says what to do when none works. */
+function Progress({ children }: { children: ReactNode }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return (
+    <div role="status" className="flex max-w-md flex-col items-center gap-3 text-lg">
+      <p className="flex items-center gap-2 font-medium">
+        <LoaderCircle aria-hidden="true" className="size-5 animate-spin motion-reduce:hidden" />
+        {children}
       </p>
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4">
-        <PinInput
-          value={pin}
-          onValueChange={setPin}
-          aria-invalid={Boolean(error)}
-          aria-describedby="pin-error"
-        />
-        <p id="pin-error" role="alert" className="font-medium empty:hidden">
-          {error}
+      {slow && (
+        <p className="text-base text-balance">
+          This is taking longer than usual. We keep trying while this page is open. If it does not
+          work, try another network, such as mobile data, or another browser.
         </p>
-        <Button
-          type="submit"
-          variant="outline"
-          size="xl"
-          className="text-foreground focus-visible:ring-foreground"
-          disabled={checking}
-          focusableWhenDisabled
-        >
-          {checking ? 'Checking…' : 'Join room'}
-        </Button>
-      </form>
-    </RedPage>
+      )}
+    </div>
   )
 }

@@ -441,3 +441,25 @@ test('a room that is still open stays open when the time shown has run out', asy
   await expect(page.getByText(/Closes in (4:5|5:0)/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
 })
+
+test('joining has a screen of its own, which says what to do when it takes long', async ({
+  page,
+}) => {
+  const { roomId } = await (await page.request.post('/api/rooms')).json()
+  let blocked = true
+  await page.routeWebSocket(`**/api/rooms/${roomId}**`, (socket) => {
+    if (blocked) socket.close()
+    else socket.connectToServer()
+  })
+  await page.clock.install()
+  await page.goto(`/room/${roomId}`, { waitUntil: 'networkidle' })
+  await expect(page.getByRole('status')).toHaveText('Connecting…')
+  await expect(input(page)).toHaveCount(0)
+  await page.clock.runFor(9000)
+  await expect(page.getByRole('status')).toContainText('try another network')
+
+  blocked = false
+  await page.clock.runFor(10_000)
+  await expect(input(page)).toBeFocused()
+  await expect(page.getByText('You are')).toBeVisible()
+})

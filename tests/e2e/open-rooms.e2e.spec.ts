@@ -67,15 +67,14 @@ test('a private room lets its creator in and asks everyone else for the PIN', as
   await entry(visitor, name).click()
   const pin = pinInput(visitor)
   await expect(pin).toBeFocused()
-  await pin.fill('1111')
-  await pin.press('Enter')
+  // The fourth digit submits by itself
+  await pin.pressSequentially('1111')
   await expect(visitor.getByRole('alert')).toHaveText('That PIN is not right.')
   await expect(pin).toHaveValue('')
   await expect(pin).toBeFocused()
   await expect(visitor.getByText('a secret')).toHaveCount(0)
 
-  await pin.fill('0427')
-  await visitor.getByRole('button', { name: 'Join room' }).click()
+  await pin.pressSequentially('0427')
   await expect(visitor.getByRole('log')).toContainText('a secret')
   await expect(visitor.getByLabel('Message', { exact: true })).toBeFocused()
 

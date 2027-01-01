@@ -9,6 +9,8 @@ import { type OpenRoom, roomName } from '@/rooms/protocol'
 /** A browser waits minutes for an answer, and Chrome holds back the connection of a room in another tab meanwhile. */
 const ANSWER_TIMEOUT = 5000
 const RETRY_DELAY = 3000
+/** Longer, because a normal request holds nothing back, and it is what slow connections are left with. */
+const LOAD_TIMEOUT = 10_000
 /** How long the live connection gets before the list is asked for the normal way. */
 const FALLBACK_DELAY = 1000
 /** So that a quick refresh is still seen to happen. */
@@ -60,7 +62,7 @@ function useOpenRooms() {
     /** Works where browser extensions, VPNs or office networks block WebSockets. False if it failed. */
     async function load() {
       try {
-        const response = await fetch('/api/rooms')
+        const response = await fetch('/api/rooms', { signal: AbortSignal.timeout(LOAD_TIMEOUT) })
         if (!response.ok) return live
         const list = (await response.json()) as OpenRoom[]
         if (!live) setRooms(list)

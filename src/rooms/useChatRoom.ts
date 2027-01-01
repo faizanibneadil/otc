@@ -17,6 +17,8 @@ const MAX_RETRY_DELAY = 10_000
  */
 const JOIN_TIMEOUT = 5000
 const MAX_JOIN_TIMEOUT = 30_000
+/** From the room's first sign of life until its whole history is in: up to 2 MB, on a slow connection. */
+const HISTORY_TIMEOUT = 120_000
 /** A phone that changes networks can keep a dead socket that never reports its close. */
 const ECHO_TIMEOUT = 10_000
 /** A voice message can take much longer to upload on a slow connection. */
@@ -96,10 +98,11 @@ export function useChatRoom(roomId: string, createdPin?: string) {
       let unconfirmed: string[] = []
       let uploading: Voice | undefined
       let echoTimer: ReturnType<typeof setTimeout>
-      const joinTimer = setTimeout(() => {
+      const giveUp = () => {
         joinTimeout = Math.min(joinTimeout * 2, MAX_JOIN_TIMEOUT)
         reconnect()
-      }, joinTimeout)
+      }
+      let joinTimer = setTimeout(giveUp, joinTimeout)
 
       const confirm = (text: string) => {
         const index = unconfirmed.indexOf(text)
@@ -202,6 +205,10 @@ export function useChatRoom(roomId: string, createdPin?: string) {
             setClosesAt(event.expiresAt + clockOffset)
             break
           case 'people':
+            if (!ownId) {
+              clearTimeout(joinTimer)
+              joinTimer = setTimeout(giveUp, HISTORY_TIMEOUT)
+            }
             setPeopleCount(event.count)
             break
           case 'full':

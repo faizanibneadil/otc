@@ -117,7 +117,7 @@ test('after four wrong PINs the screen counts down until the next try', async ({
   await visitor.goto(page.url())
   for (let n = 1; n <= 4; n++) {
     await expect(pinInput(visitor)).toHaveValue('')
-    await pinInput(visitor).pressSequentially('000000')
+    await pinInput(visitor).pressSequentially(`00000${n}`)
     await expect(visitor.getByRole('alert')).toContainText(n < 4 ? 'not right' : 'Too many')
   }
   await expect(visitor.getByText(/^(10:00|9:5\d)$/)).toBeVisible()
@@ -248,6 +248,20 @@ test('where WebSockets are blocked the list loads once, and then with Refresh', 
   await expect(page.getByText('No open rooms right now.')).toBeVisible()
   await expect(entry(page, name)).toHaveCount(0)
   await expect(refresh).toBeFocused()
+})
+
+test('Refresh gives up on a request that gets no answer, and works again', async ({ page }) => {
+  await page.routeWebSocket('**/api/rooms', (socket) => socket.close())
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.route('/api/rooms', () => {})
+  const refresh = page.getByRole('button', { name: 'Refresh' })
+  await refresh.click()
+  await expect(refresh).toBeDisabled()
+  await expect(page.getByText('Could not refresh. Try again.')).toBeVisible({ timeout: 15_000 })
+
+  await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))
+  await refresh.click()
+  await expect(page.getByText('No open rooms right now.')).toBeVisible()
 })
 
 test('a list connection without an answer is given up, so that it cannot hold back a room in another tab', async ({

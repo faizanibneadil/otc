@@ -235,10 +235,10 @@ describe('private rooms', () => {
   test('make a visitor wait 10 minutes after 4 wrong PINs, and nobody else', async () => {
     const roomId = await createRoom({ pin: '123456' })
     const ali = await join(roomId, 'ali', '1.1.1.1', '123456')
-    for (let n = 0; n < 3; n++) {
-      await expectRefused(PIN_NEEDED_CODE, roomId, 'x', '1.1.1.1', '000000')
+    for (const pin of ['000001', '000002', '000003']) {
+      await expectRefused(PIN_NEEDED_CODE, roomId, 'x', '1.1.1.1', pin)
     }
-    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '1.1.1.1', '000000')
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '1.1.1.1', '000004')
     // A quiet room loses its memory
     await evictDurableObject(stubOf(roomId))
     setMinute(4)
@@ -253,6 +253,26 @@ describe('private rooms', () => {
     await say(ali, 'still here')
     setMinute(10)
     await join(roomId, 'x', '1.1.1.1', '123456')
+  })
+
+  test('count a wrong PIN once when the same visitor sends it again', async () => {
+    const roomId = await createRoom({ pin: '123456' })
+    // More than the 12 that block a network, and older ones can arrive late
+    for (let n = 0; n < 5; n++) {
+      for (const pin of ['000001', '000002', '000003', '12345', '1234567']) {
+        await expectRefused(PIN_NEEDED_CODE, roomId, 'x', '1.1.1.1', pin)
+      }
+      // A quiet room loses its memory
+      await evictDurableObject(stubOf(roomId))
+    }
+    await runInDurableObject(stubOf(roomId), (_, { storage }) =>
+      expect(storage.kv.get('wrongPins')).toBe(3),
+    )
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '1.1.1.1', '000004')
+    // Blocked means blocked, also for a PIN that was counted before and for the right one
+    for (const pin of ['000001', '123456']) {
+      await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '1.1.1.1', pin)
+    }
   })
 
   test('stop a network that poses as many visitors, and nobody else', async () => {

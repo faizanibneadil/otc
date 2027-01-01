@@ -57,10 +57,11 @@ function PrivacyPage() {
         <p>
           A room closes when the last person leaves it, or one minute later if they only closed the
           tab or lost the connection. It also closes five minutes after its last message, or five
-          minutes after it was created if nobody writes. It always closes one hour after it was
-          created. The room then deletes its messages, names and PIN, and it is taken off the home
-          page. Our hosting provider keeps a recovery history of the storage for up to 30 days, so
-          deleted messages, names, PINs and those IP addresses may remain recoverable for that time.
+          minutes after it was created if nobody writes, and when someone writes more than the 500
+          messages a room can have. It always closes one hour after it was created. The room then
+          deletes its messages, names and PIN, and it is taken off the home page. Our hosting
+          provider keeps a recovery history of the storage for up to 30 days, so deleted messages,
+          names, PINs and those IP addresses may remain recoverable for that time.
         </p>
       </LegalSection>
 

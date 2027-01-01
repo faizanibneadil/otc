@@ -2,6 +2,9 @@
 
 export const MAX_MESSAGE_LENGTH = 2000
 
+/** In a room's whole life, voice messages included. One more ends the room. */
+export const MAX_ROOM_MESSAGES = 500
+
 export const MAX_VOICE_SECONDS = 60
 
 /** In characters. One minute is about 0.3 million, but some browsers record at up to 192 kbit/s. */
@@ -76,6 +79,8 @@ export type ServerEvent =
     }
   | { type: 'message'; message: ChatMessage; expiresAt: number }
   | { type: 'people'; count: number }
+  /** The room ends because it has `MAX_ROOM_MESSAGES`. Sent ahead of the close, which can arrive 10 seconds late. */
+  | { type: 'full' }
   /**
    * Only to the sender: the message was not saved or shown to anyone, because the sender, their
    * internet connection or the whole room is sending too fast. `text` is that message, to put back

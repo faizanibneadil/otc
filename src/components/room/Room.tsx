@@ -31,7 +31,13 @@ import { RoomAvatar } from '@/components/room/RoomAvatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn, formatTime } from '@/lib/utils'
-import { isPin, MAX_MESSAGE_LENGTH, roomName, type Voice } from '@/rooms/protocol'
+import {
+  isPin,
+  MAX_MESSAGE_LENGTH,
+  MAX_ROOM_MESSAGES,
+  roomName,
+  type Voice,
+} from '@/rooms/protocol'
 import { useChatRoom } from '@/rooms/useChatRoom'
 import { useVoiceRecorder } from '@/rooms/useVoiceRecorder'
 
@@ -48,7 +54,7 @@ export function Room({ roomId, createdPin }: RoomProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const sendButtonRef = useRef<HTMLButtonElement>(null)
   const holdStartRef = useRef({ x: 0, y: 0 })
-  const recorder = useVoiceRecorder(status !== 'ended', (voice, sendNow) => {
+  const recorder = useVoiceRecorder(status !== 'ended' && status !== 'full', (voice, sendNow) => {
     if (sendNow) sendVoice(voice)
     else room.setUnsentVoice(voice)
   })
@@ -60,6 +66,7 @@ export function Room({ roomId, createdPin }: RoomProps) {
   useScrollAnchor(scrollerRef, room.messages)
 
   if (status === 'ended') return <RoomClosed />
+  if (status === 'full') return <RoomFull />
   if (room.pinProblem === 'too-many') {
     return <PinBlocked roomId={roomId} allowedAt={room.pinAllowedAt} onAllowed={room.allowPin} />
   }
@@ -339,8 +346,24 @@ function RoomClosed() {
         This room is closed
       </h1>
       <p className="max-w-xl text-lg text-balance">
-        Rooms close when everyone has left, after five minutes without a message, or one hour after
-        they start. If this one should be open, check its name.
+        Rooms close when everyone has left, after five minutes without a message, after{' '}
+        {MAX_ROOM_MESSAGES} messages, or one hour after they start. If this one should be open,
+        check its name.
+      </p>
+      <RoomStarter />
+    </RedPage>
+  )
+}
+
+function RoomFull() {
+  return (
+    <RedPage>
+      <h1 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl">
+        Message limit reached
+      </h1>
+      <p role="status" className="max-w-xl text-lg text-balance">
+        A room can have up to {MAX_ROOM_MESSAGES} messages, and this one is full. It is closed now
+        and its messages are deleted. To keep talking, create a new room.
       </p>
       <RoomStarter />
     </RedPage>

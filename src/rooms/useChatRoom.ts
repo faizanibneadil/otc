@@ -21,7 +21,9 @@ const VOICE_ECHO_TIMEOUT = 60_000
  * the PIN of a private room that this person just created.
  */
 export function useChatRoom(roomId: string, createdPin?: string) {
-  const [status, setStatus] = useState<'connecting' | 'open' | 'locked' | 'ended'>('connecting')
+  const [status, setStatus] = useState<'connecting' | 'open' | 'locked' | 'ended' | 'full'>(
+    'connecting',
+  )
   /** Set while a private room keeps this person out. */
   const [pinProblem, setPinProblem] = useState<'missing' | 'wrong' | 'too-many'>()
   /** On this browser's clock: when the next PIN may be tried. Undefined if never. */
@@ -51,7 +53,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
   /** Turned on while the microphone records, which would pick the sound up. */
   const muteSoundRef = useRef(false)
   const playSound = useMessageSound()
-  const stopped = status === 'ended' || status === 'locked'
+  const stopped = status === 'ended' || status === 'full' || status === 'locked'
   /**
    * When the time is up, joins again to ask the room. Only its answer counts: after a locked phone or
    * a lost network, `closesAt` can be older than messages that kept the room open.
@@ -187,6 +189,11 @@ export function useChatRoom(roomId: string, createdPin?: string) {
             break
           case 'people':
             setPeopleCount(event.count)
+            break
+          case 'full':
+            // Right away, or the close that follows would show the room as just closed
+            disconnect?.()
+            setStatus('full')
             break
           case 'rate-limited':
             if (event.text) {

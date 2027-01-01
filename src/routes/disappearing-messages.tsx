@@ -24,9 +24,9 @@ function DisappearingMessagesPage() {
       <LegalSection title="When the room deletes itself">
         <p>
           A room is deleted when the last person leaves it, after five minutes without a message,
-          and one hour after it was created even if people are still writing. The time that is left
-          shows at the top of the room. You do not have to switch anything on, and nobody in the
-          room can turn it off.
+          after 500 messages, and one hour after it was created even if people are still writing.
+          The time that is left shows at the top of the room. You do not have to switch anything on,
+          and nobody in the room can turn it off.
         </p>
         <p>
           Everything goes at once: the messages of every person, and the room&rsquo;s place on the

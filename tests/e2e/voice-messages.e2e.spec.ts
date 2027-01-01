@@ -52,10 +52,23 @@ test('hold, release, and the other person can play it', async ({ page, browser }
 
   for (const person of [page, friend]) await expect(playButton(person)).toBeVisible()
   await expect(friend.getByRole('log')).toContainText('0:02')
+  // The fake microphone beeps, so a measured wave has both high and low bars
+  const heights = () =>
+    friend
+      .getByRole('log')
+      .locator('[style*="height"]')
+      .evaluateAll((bars) => bars.map((bar) => bar.clientHeight))
+  await expect.poll(async () => Math.max(...(await heights()))).toBeGreaterThan(20)
+  expect(Math.min(...(await heights()))).toBeLessThan(6)
   await playButton(friend).click()
   await expect(friend.getByRole('button', { name: 'Pause voice message' })).toBeVisible()
   const position = friend.getByLabel('Position in the voice message')
   await expect.poll(async () => Number(await position.inputValue())).toBeGreaterThan(1)
+  await friend.getByRole('button', { name: 'Playback speed: 1' }).click()
+  await expect(friend.getByRole('button', { name: 'Playback speed: 1.5' })).toBeVisible()
+  expect(
+    await friend.locator('audio').evaluate((audio: HTMLAudioElement) => audio.playbackRate),
+  ).toBe(1.5)
   // Back to the start once it has played
   await expect(playButton(friend)).toBeVisible()
   await expect(position).toHaveValue('0')

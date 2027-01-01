@@ -33,7 +33,7 @@ function HowItWorksPage() {
           </li>
           <li>
             Tell people the name or send them the link, and the PIN if there is one. They find the
-            room under Open rooms on the home page, or open the link.
+            room on the home page, or open the link.
           </li>
         </ol>
         <p>

@@ -126,3 +126,16 @@ for (const width of [320, 1280]) {
     })
   })
 }
+
+test('no list shows while no room is open', async ({ page }) => {
+  let sendList = (_rooms: object[]) => {}
+  await page.routeWebSocket('**/api/rooms', (socket) => {
+    sendList = (rooms) => socket.send(JSON.stringify(rooms))
+    sendList([{ roomId: 'last-one', isPrivate: false }])
+  })
+  await page.goto('/')
+  const rooms = page.getByRole('region', { name: 'Open rooms' })
+  await expect(rooms).toBeVisible()
+  sendList([])
+  await expect(rooms).toHaveCount(0)
+})

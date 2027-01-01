@@ -33,8 +33,8 @@ function GroupChatWithoutAppPage() {
             different apps.
           </li>
           <li>
-            If people are standing next to you, tell them the room name instead. They find it under
-            Open rooms on the home page.
+            If people are standing next to you, tell them the room name instead. They find it on the
+            home page.
           </li>
         </ol>
         <p>People who join late see what was said before, up to the last 500 messages.</p>

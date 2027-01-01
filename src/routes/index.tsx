@@ -62,8 +62,9 @@ function HomePage() {
           </h1>
           <RoomStarter />
         </main>
+        {/* In the last row, so that rooms coming and going move nothing */}
+        <OpenRooms />
       </div>
-      <OpenRooms />
       <AdSlot />
       <Footer />
     </>

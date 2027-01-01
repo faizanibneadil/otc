@@ -52,7 +52,9 @@ test('Create works again after the connection drops', async ({ page }) => {
   await page.getByRole('button', { name: 'Create a new room' }).click()
   const create = page.getByRole('button', { name: 'Create', exact: true })
   await create.click()
-  await expect(page.getByRole('dialog').getByRole('alert').last()).toContainText('The room could not be created')
+  await expect(page.getByRole('dialog').getByRole('alert').last()).toContainText(
+    'The room could not be created',
+  )
 
   await page.unroute('/api/rooms')
   await page.route('/api/rooms', (route) =>
@@ -102,14 +104,25 @@ for (const [device, width, height] of [
   test(`the first view is one screen with its content in the centre on a ${device}`, async ({
     page,
   }) => {
+    await page.routeWebSocket('**/api/rooms', (socket) =>
+      socket.send(
+        JSON.stringify(
+          Array.from({ length: 50 }, (_, n) => ({
+            roomId: `long-room-name-${n}`,
+            isPrivate: true,
+          })),
+        ),
+      ),
+    )
     await page.setViewportSize({ width, height })
     await open(page)
+    // The rooms fit under the panel, however many there are
+    await expect(page.getByRole('link', { name: 'Long Room Name 0' })).toBeInViewport({ ratio: 1 })
     const main = (await page.getByRole('main').boundingBox())!
     expect(Math.abs(main.x + main.width / 2 - width / 2)).toBeLessThanOrEqual(1)
     expect(Math.abs(main.y + main.height / 2 - height / 2)).toBeLessThanOrEqual(1)
-    const rooms = page.getByRole('region', { name: 'Open rooms' })
-    expect(Math.abs((await rooms.boundingBox())!.y - height)).toBeLessThanOrEqual(1)
     const footer = page.getByRole('contentinfo')
+    expect(Math.abs((await footer.boundingBox())!.y - height)).toBeLessThanOrEqual(1)
 
     for (const name of ['Create room', 'Create a new room', 'Join room'])
       await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })

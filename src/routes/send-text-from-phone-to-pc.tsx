@@ -29,7 +29,8 @@ function SendTextFromPhoneToPcPage() {
             of the page.
           </li>
           <li>
-            On the phone, open otc.devslix.com, pick the room under Open rooms and enter the PIN.
+            On the phone, open otc.devslix.com, pick the room below the Join button and enter the
+            PIN.
           </li>
           <li>
             Paste your text on the phone and press Send. It appears on the computer, where you can

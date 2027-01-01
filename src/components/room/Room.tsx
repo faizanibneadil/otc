@@ -92,7 +92,11 @@ export function Room({ roomId, createdPin }: RoomProps) {
         className="border-transparent bg-primary px-4 py-3 text-primary-foreground sm:px-6"
         nav={
           <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-5">
-            <h1 title={roomName(roomId)} className="room-id truncate font-medium select-all">
+            <h1
+              dir="auto"
+              title={roomName(roomId)}
+              className="room-id truncate font-medium select-all"
+            >
               {roomName(roomId)}
             </h1>
             {peopleCount !== undefined && (

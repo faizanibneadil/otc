@@ -34,52 +34,40 @@ function useOpenRooms() {
   return rooms
 }
 
+/** The open rooms in one row that scrolls sideways, so the first screen keeps its height. Nothing while there are none. */
 export function OpenRooms() {
   const rooms = useOpenRooms()
+  if (!rooms?.length) return null
 
   return (
-    <section
-      aria-labelledby="open-rooms"
-      className="flex flex-col items-center gap-8 border-b px-4 py-14 text-center sm:px-6 md:py-20"
-    >
-      <div className="flex flex-col gap-2">
-        <h2 id="open-rooms" className="font-heading text-3xl font-bold tracking-tight md:text-4xl">
-          Open rooms
-        </h2>
-        <p className="text-balance text-muted-foreground">
-          {rooms?.length === 0
-            ? 'No room is open right now. Create the first one.'
-            : 'Pick a room to join it. A lock means you need the PIN from the person who created it.'}
-        </p>
-      </div>
-      {rooms && rooms.length > 0 && (
-        <ul className="flex max-w-5xl flex-wrap justify-center gap-x-4 gap-y-8 sm:gap-x-8">
-          {rooms.map(({ roomId, isPrivate }) => (
-            <li key={roomId} className="w-24 sm:w-28">
-              <Link
-                to="/room/$roomId"
-                params={{ roomId }}
-                className="group flex flex-col items-center gap-3 rounded-3xl text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring"
-              >
-                <span className="relative">
-                  <RoomAvatar
-                    roomId={roomId}
-                    className="size-20 transition-transform group-hover:scale-105 motion-reduce:transition-none sm:size-24"
-                  />
-                  {isPrivate && (
-                    <span className="absolute right-0 bottom-0 grid size-8 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground">
-                      <LockIcon aria-label="Private" className="size-4" />
-                    </span>
-                  )}
-                </span>
-                <span className="room-id line-clamp-2 max-w-full wrap-break-word">
-                  {roomName(roomId)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <section aria-label="Open rooms" className="max-w-full overflow-x-auto [scrollbar-width:thin]">
+      <ul className="mx-auto flex w-max gap-2 px-4 pt-5 pb-3 sm:gap-4 [@media(max-height:25rem)]:pt-1">
+        {rooms.map(({ roomId, isPrivate }) => (
+          <li key={roomId} className="w-20 sm:w-24">
+            <Link
+              to="/room/$roomId"
+              params={{ roomId }}
+              title={roomName(roomId)}
+              className="group flex flex-col items-center gap-2 rounded-2xl text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-primary-foreground"
+            >
+              <span className="relative">
+                <RoomAvatar
+                  roomId={roomId}
+                  className="size-16 border-2 border-primary-foreground transition-transform group-hover:scale-105 motion-reduce:transition-none"
+                />
+                {isPrivate && (
+                  <span className="absolute -right-1 bottom-0 grid size-6 place-items-center rounded-full bg-primary-foreground text-primary">
+                    <LockIcon aria-label="Private" className="size-3.5" />
+                  </span>
+                )}
+              </span>
+              <span dir="auto" className="room-id max-w-full truncate">
+                {roomName(roomId)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

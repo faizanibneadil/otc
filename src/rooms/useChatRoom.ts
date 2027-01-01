@@ -8,6 +8,7 @@ import {
   TOO_MANY_PINS_CODE,
   type Voice,
 } from '@/rooms/protocol'
+import { useMessageSound } from '@/rooms/useMessageSound'
 
 const MAX_RETRY_DELAY = 10_000
 /** A phone that changes networks can keep a dead socket that never reports its close. */
@@ -45,6 +46,9 @@ export function useChatRoom(roomId: string, createdPin?: string) {
   /** Returns false when there is no connection to send on. */
   const sendVoiceRef = useRef<(voice: Voice) => boolean>(undefined)
   const askServerRef = useRef<() => void>(undefined)
+  /** Turned on while the microphone records, which would pick the sound up. */
+  const muteSoundRef = useRef(false)
+  const playSound = useMessageSound()
   const stopped = status === 'ended' || status === 'locked'
   /**
    * When the time is up, joins again to ask the room. Only its answer counts: after a locked phone or
@@ -60,10 +64,19 @@ export function useChatRoom(roomId: string, createdPin?: string) {
     const typedPin = typedPinRef.current
     if (typedPin) url.searchParams.set('pin', typedPin)
     let failures = 0
+    /** Undefined until the first join: the history someone finds on arrival is not news. */
+    let lastMessageId: number | undefined
     let joined = false
     let retryTimer: ReturnType<typeof setTimeout>
     let waitTimer: ReturnType<typeof setInterval>
     let disconnect: ((code?: number) => void) | undefined
+
+    function soundIfNew(messages: ChatMessage[], ownId: string) {
+      const seen = lastMessageId ?? Infinity
+      const isNew = messages.some(({ id, senderId }) => id > seen && senderId !== ownId)
+      if (isNew && !muteSoundRef.current) void playSound()
+      lastMessageId = messages.at(-1)?.id ?? lastMessageId ?? 0
+    }
 
     function connect() {
       const socket = new WebSocket(url)
@@ -154,6 +167,8 @@ export function useChatRoom(roomId: string, createdPin?: string) {
                   (!message.text && previous.find(({ id }) => id === message.id)) || message,
               ),
             )
+            // After a lost connection, this has the messages that were missed
+            soundIfNew(event.messages, ownId)
             setClosesAt(event.expiresAt + clockOffset)
             setStatus('open')
             break
@@ -163,6 +178,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
               else if (event.message.voice.audio === uploading?.audio) endUpload()
             }
             setMessages((previous) => [...previous, event.message])
+            soundIfNew([event.message], ownId)
             setClosesAt(event.expiresAt + clockOffset)
             break
           case 'people':
@@ -196,7 +212,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
       clearInterval(waitTimer)
       disconnect?.(LEFT_CODE)
     }
-  }, [roomId, stopped])
+  }, [roomId, stopped, playSound])
 
   function send() {
     const text = draft.trim()
@@ -233,6 +249,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
     setUnsentVoice,
     sendVoice,
     checkEnded,
+    muteSoundRef,
   }
 }
 

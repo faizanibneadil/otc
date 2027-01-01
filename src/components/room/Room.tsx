@@ -53,6 +53,10 @@ export function Room({ roomId, createdPin }: RoomProps) {
     else room.setUnsentVoice(voice)
   })
   const { phase } = recorder
+  const { muteSoundRef } = room
+  useEffect(() => {
+    muteSoundRef.current = phase !== 'idle'
+  }, [muteSoundRef, phase])
   useScrollAnchor(scrollerRef, room.messages)
 
   if (status === 'ended') return <RoomClosed />

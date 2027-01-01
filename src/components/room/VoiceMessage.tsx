@@ -60,7 +60,7 @@ export function VoiceMessage({ voice: { audio, seconds }, sentAt, mine }: VoiceM
   const started = playing || position > 0
 
   return (
-    <div dir="ltr" className="flex w-72 max-w-full items-center gap-1.5">
+    <div dir="ltr" className="flex min-h-12 w-72 max-w-full items-center gap-1.5 pb-1">
       <audio
         ref={audioRef}
         src={src}
@@ -118,8 +118,8 @@ export function VoiceMessage({ voice: { audio, seconds }, sentAt, mine }: VoiceM
           <Play className="size-6 fill-current" />
         )}
       </Button>
-      <div className="min-w-0 flex-1">
-        <div className={cn('relative h-8', !mine && 'text-primary')}>
+      <div className="relative min-w-0 flex-1">
+        <div className={cn('relative h-7', !mine && 'text-primary')}>
           {/* Invisible on top of the wave: it does the dragging, the keyboard and screen readers */}
           <input
             type="range"
@@ -157,7 +157,8 @@ export function VoiceMessage({ voice: { audio, seconds }, sentAt, mine }: VoiceM
             style={{ left: `${played * 100}%` }}
           />
         </div>
-        <div className="flex justify-between text-xs tabular-nums">
+        {/* Outside the layout, so that the wave itself lines up with the play button */}
+        <div className="absolute inset-x-0 top-full flex justify-between text-xs tabular-nums">
           <span>{formatTime(started ? position : seconds)}</span>
           <time dateTime={new Date(sentAt).toISOString()}>
             {new Date(sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}

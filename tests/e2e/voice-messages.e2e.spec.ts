@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 
 // Chromium's fake microphone beeps once a second
 test.use({
@@ -52,6 +52,14 @@ test('hold, release, and the other person can play it', async ({ page, browser }
 
   for (const person of [page, friend]) await expect(playButton(person)).toBeVisible()
   await expect(friend.getByRole('log')).toContainText('0:02')
+  // The wave lines up with the play button
+  const middle = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!
+    return box.y + box.height / 2
+  }
+  const wave = friend.getByLabel('Position in the voice message')
+  expect(Math.abs((await middle(wave)) - (await middle(playButton(friend))))).toBeLessThan(1)
+
   // The fake microphone beeps, so a measured wave has both high and low bars
   const heights = () =>
     friend

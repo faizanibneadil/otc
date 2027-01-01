@@ -201,7 +201,7 @@ export function Room({ roomId }: { roomId: string }) {
                     {phase === 'idle' ? (
                       <Mic aria-hidden="true" className="size-5 text-primary" />
                     ) : (
-                      <span className="size-3 rounded-full bg-primary motion-safe:animate-pulse" />
+                      <span className="size-3 shrink-0 rounded-full bg-primary motion-safe:animate-pulse" />
                     )}
                     <span className="tabular-nums">
                       {formatTime(phase === 'idle' ? unsentVoice!.seconds : recorder.seconds)}
@@ -209,7 +209,9 @@ export function Room({ roomId }: { roomId: string }) {
                     {phase === 'holding' && (
                       <span className="ml-auto flex items-center gap-1 text-sm whitespace-nowrap">
                         <ChevronLeft aria-hidden="true" className="size-4" />
-                        Slide to cancel
+                        <span>
+                          <span className="max-[22rem]:sr-only">Slide to </span>cancel
+                        </span>
                       </span>
                     )}
                   </div>
@@ -219,7 +221,7 @@ export function Room({ roomId }: { roomId: string }) {
                 {phase === 'holding' && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-full mb-4 flex flex-col items-center gap-2 rounded-full bg-card py-3 shadow-md"
+                    className="pointer-events-none absolute inset-x-0 bottom-full mb-11 flex flex-col items-center gap-2 rounded-full bg-card py-3 shadow-md"
                   >
                     <Lock className="size-4" />
                     <ChevronUp className="size-4 motion-safe:animate-bounce" />
@@ -268,7 +270,6 @@ export function Room({ roomId }: { roomId: string }) {
                 <SendHorizontal />
               </Button>
             </div>
-            <LegalNote className="pt-2" />
           </form>
         </main>
         <AdSlot className="mx-0 w-[192px] shrink-0 p-4 max-lg:hidden xl:w-[332px]" />
@@ -310,10 +311,10 @@ function RoomClosed() {
 }
 
 /** For people who arrive by a room link and never see the home page footer. */
-function LegalNote({ className }: { className?: string }) {
-  // New tabs, so that reading them does not leave the room
+function LegalNote() {
+  // New tabs, so that reading them does not leave the page
   return (
-    <p className={cn('text-center text-xs text-balance', className)}>
+    <p className="text-center text-xs text-balance">
       By using a room, you agree to our{' '}
       <Link to="/terms" target="_blank" className="underline underline-offset-2">
         Terms

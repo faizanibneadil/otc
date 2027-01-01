@@ -16,8 +16,7 @@ export function Footer() {
           </p>
           <p className="text-sm text-muted-foreground">
             Anyone who has the room ID can read its messages, and they are not end-to-end encrypted.
-            They are deleted when the room closes. Our hosting provider, Cloudflare, may keep
-            recovery copies for up to 30 days.
+            They are deleted when the room closes. Our Privacy Policy has the details.
           </p>
         </div>
 

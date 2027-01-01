@@ -39,8 +39,8 @@ function DisappearingMessagesPage() {
             and we do not tell you when it happens.
           </li>
           <li>
-            Recovery copies at our hosting provider, Cloudflare, for up to 30 days. People who were
-            in the room cannot open them.
+            Recovery copies at our hosting provider for up to 30 days. People who were in the room
+            cannot open them.
           </li>
           <li>
             Server logs with the address of the room and the IP addresses that opened it, for up to

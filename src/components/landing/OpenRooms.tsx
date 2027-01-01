@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { RoomAvatar } from '@/components/room/RoomAvatar'
 import { type OpenRoom, roomName } from '@/rooms/protocol'
 
-const RETRY_DELAY = 10_000
+const RETRY_DELAY = 3000
 
 /** Undefined until the list arrives. After that it stays current by itself. */
 function useOpenRooms() {
@@ -14,20 +14,60 @@ function useOpenRooms() {
     const url = new URL('/api/rooms', location.href)
     url.protocol = url.protocol.replace('http', 'ws')
     let socket: WebSocket | undefined
+    let live = false
     // Not right away, for the same reason as in useChatRoom.ts
-    let timer = setTimeout(connect)
+    let retryTimer = setTimeout(connect)
+    const pollTimer = setInterval(poll, RETRY_DELAY)
 
-    function connect() {
-      socket = new WebSocket(url)
-      socket.onmessage = ({ data }) => setRooms(JSON.parse(data))
-      socket.onclose = () => (timer = setTimeout(connect, RETRY_DELAY))
+    function disconnect() {
+      clearTimeout(retryTimer)
+      live = false
+      if (!socket) return
+      socket.onmessage = socket.onclose = null
+      socket.close()
     }
 
+    function connect() {
+      disconnect()
+      socket = new WebSocket(url)
+      socket.onmessage = ({ data }) => {
+        live = true
+        setRooms(JSON.parse(data))
+      }
+      socket.onclose = () => {
+        live = false
+        retryTimer = setTimeout(connect, RETRY_DELAY)
+        void poll()
+      }
+    }
+
+    /** Some browser extensions, VPNs and office networks block WebSockets, so ask the normal way meanwhile. */
+    async function poll() {
+      if (live || document.hidden) return
+      try {
+        const response = await fetch('/api/rooms')
+        if (!response.ok) return
+        const list = (await response.json()) as OpenRoom[]
+        if (!live) setRooms(list)
+      } catch {
+        // Offline: the next try is seconds away
+      }
+    }
+
+    /** After sleeping in the background or a network change, a dead socket can look open for minutes. */
+    function refresh() {
+      if (document.hidden) return
+      connect()
+      void poll()
+    }
+
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
     return () => {
-      clearTimeout(timer)
-      if (!socket) return
-      socket.onclose = null
-      socket.close()
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+      clearInterval(pollTimer)
+      disconnect()
     }
   }, [])
 

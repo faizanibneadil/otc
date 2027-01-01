@@ -265,6 +265,13 @@ describe('the list of open rooms', () => {
     await vi.waitFor(() => expect(findLater(locked)).toBeDefined())
   })
 
+  test('still reaches open home pages after the list slept', async () => {
+    const find = await watch()
+    await evictDurableObject(exports.Lobby.getByName('lobby'))
+    const roomId = await createRoom({ pin: '1234' })
+    await vi.waitFor(() => expect(find(roomId)).toBeDefined())
+  })
+
   test('drops a room the moment it ends, even one that nobody opened', async () => {
     const find = await watch()
     const roomId = await createRoom()
@@ -284,8 +291,11 @@ describe('the list of open rooms', () => {
     await vi.waitFor(() => expect(find(roomId)).toBeDefined())
   })
 
-  test('answers a plain HTTP request with an error', async () => {
-    expect((await exports.default.fetch(url(''))).status).toBe(426)
+  test('also answers a plain HTTP request, for browsers that block WebSockets', async () => {
+    const roomId = await createRoom({ pin: '1234' })
+    const response = await exports.default.fetch(url(''))
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(await response.json()).toContainEqual({ roomId, isPrivate: true })
   })
 })
 

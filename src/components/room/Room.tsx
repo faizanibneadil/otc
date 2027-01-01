@@ -233,20 +233,24 @@ function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
       <p className="max-w-xl text-lg text-balance">
         This room is private. Ask the person who created it for the PIN.
       </p>
-      <form
-        onSubmit={submit}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-[2rem] bg-card p-6 text-card-foreground shadow-xl shadow-black/15"
-      >
+      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4">
         <PinInput
           value={pin}
           onValueChange={setPin}
           aria-invalid={Boolean(error)}
           aria-describedby="pin-error"
         />
-        <p id="pin-error" role="alert" className="text-sm text-destructive empty:hidden">
+        <p id="pin-error" role="alert" className="font-medium empty:hidden">
           {error}
         </p>
-        <Button type="submit" size="xl" disabled={checking} focusableWhenDisabled>
+        <Button
+          type="submit"
+          variant="outline"
+          size="xl"
+          className="text-foreground focus-visible:ring-foreground"
+          disabled={checking}
+          focusableWhenDisabled
+        >
           {checking ? 'Checking…' : 'Join room'}
         </Button>
       </form>

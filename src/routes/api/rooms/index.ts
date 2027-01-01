@@ -7,9 +7,12 @@ import { createRoom, getLobby } from '@/rooms/rooms.server'
 export const Route = createFileRoute('/api/rooms/')({
   server: {
     handlers: {
-      GET: ({ request }) => {
+      // The live list over a WebSocket, or the list as it is now for browsers that block those
+      GET: async ({ request }) => {
         if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
-          return new Response('Expected a WebSocket', { status: 426 })
+          return Response.json(await getLobby().list(), {
+            headers: { 'Cache-Control': 'no-store' },
+          })
         }
         return getLobby().fetch(request)
       },

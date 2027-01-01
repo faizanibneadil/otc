@@ -25,7 +25,7 @@ export class Lobby extends Server {
     // Rooms that ended without reaching `remove`
     sql.exec('DELETE FROM rooms WHERE createdAt <= ?', Date.now() - MAX_LIFETIME)
     sql.exec('INSERT OR REPLACE INTO rooms VALUES (?, ?, ?)', roomId, Number(isPrivate), createdAt)
-    this.broadcast(this.list())
+    this.broadcast(JSON.stringify(this.list()))
   }
 
   /** `createdAt` keeps a new room listed that took the name of the one that just ended. */
@@ -35,15 +35,15 @@ export class Lobby extends Server {
       roomId,
       createdAt,
     )
-    this.broadcast(this.list())
+    this.broadcast(JSON.stringify(this.list()))
   }
 
   onConnect(connection: Connection) {
-    connection.send(this.list())
+    connection.send(JSON.stringify(this.list()))
   }
 
-  private list() {
-    const rooms = this.ctx.storage.sql
+  list() {
+    return this.ctx.storage.sql
       .exec<{ roomId: string; isPrivate: number }>(
         'SELECT roomId, isPrivate FROM rooms WHERE createdAt > ? ORDER BY createdAt DESC LIMIT ?',
         Date.now() - MAX_LIFETIME,
@@ -51,6 +51,5 @@ export class Lobby extends Server {
       )
       .toArray()
       .map(({ roomId, isPrivate }): OpenRoom => ({ roomId, isPrivate: Boolean(isPrivate) }))
-    return JSON.stringify(rooms)
   }
 }

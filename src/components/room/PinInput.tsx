@@ -29,9 +29,9 @@ export function PinInput({ value, onValueChange, ...props }: PinInputProps) {
           key={index}
           aria-hidden="true"
           className={cn(
-            'grid h-16 w-14 place-items-center rounded-2xl border border-transparent bg-input/50 text-2xl font-semibold group-has-aria-invalid:border-destructive',
+            'grid h-16 w-14 place-items-center rounded-2xl bg-card text-2xl font-semibold text-card-foreground',
             index === Math.min(value.length, 3) &&
-              'group-focus-within:border-ring group-focus-within:ring-3 group-focus-within:ring-ring',
+              'group-focus-within:ring-3 group-focus-within:ring-foreground',
           )}
         >
           {value[index]}

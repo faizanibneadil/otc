@@ -154,3 +154,32 @@ test('no list shows while no room is open', async ({ page }) => {
   sendList([])
   await expect(rooms).toHaveCount(0)
 })
+
+test('coming back to the home page asks for the list again, even if the old connection is dead', async ({
+  page,
+}) => {
+  let connections = 0
+  await page.routeWebSocket('**/api/rooms', (socket) => {
+    // The first connection stays open but never hears of the new room
+    const rooms = ++connections > 1 ? [{ roomId: 'new-one', isPrivate: true }] : []
+    socket.send(JSON.stringify(rooms))
+  })
+  await page.goto('/')
+  await expect.poll(() => connections).toBe(1)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(entry(page, 'new one')).toBeVisible()
+})
+
+test('the list appears and stays current where WebSockets are blocked', async ({
+  page,
+  request,
+}) => {
+  await page.routeWebSocket('**/api/rooms', (socket) => socket.close())
+  await page.goto('/')
+  const name = uniqueName('Blocked')
+  await request.post('/api/rooms', { data: { name, pin: '1234' } })
+  await expect(entry(page, name).getByLabel('Private')).toBeVisible({ timeout: 8000 })
+
+  await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))
+  await expect(page.getByRole('region', { name: 'Open rooms' })).toHaveCount(0, { timeout: 8000 })
+})

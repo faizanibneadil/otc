@@ -103,13 +103,10 @@ function CreateRoomPage() {
       <h1 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl">
         {choosingPin ? 'Choose a PIN' : 'New room'}
       </h1>
-      <form
-        onSubmit={createRoom}
-        className="flex w-full max-w-md flex-col gap-5 rounded-[2rem] bg-card p-6 text-left text-card-foreground shadow-xl shadow-black/15"
-      >
+      <form onSubmit={createRoom} className="flex w-full max-w-md flex-col gap-5 text-left">
         <div hidden={choosingPin} className="flex flex-col gap-2 [&[hidden]]:hidden">
           <label htmlFor={`${id}-name`} className="text-sm font-medium">
-            Name <span className="font-normal text-muted-foreground">(optional)</span>
+            Name <span className="font-normal">(optional)</span>
           </label>
           <Input
             ref={nameRef}
@@ -122,12 +119,12 @@ function CreateRoomPage() {
             aria-invalid={Boolean(nameError)}
             aria-describedby={`${id}-name-error`}
             onChange={() => setNameError('')}
-            className="h-12 px-5 md:text-base"
+            className="h-12 bg-card px-5 text-card-foreground focus-visible:ring-foreground md:text-base"
           />
           <p
             id={`${id}-name-error`}
             role="alert"
-            className="text-sm wrap-break-word text-destructive empty:hidden"
+            className="text-sm font-medium wrap-break-word empty:hidden"
           >
             {nameError}
           </p>
@@ -137,7 +134,7 @@ function CreateRoomPage() {
           {kinds.map(({ value, label, detail }) => (
             <label
               key={value}
-              className="flex cursor-pointer items-start gap-3 rounded-3xl border p-4 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-3 has-focus-visible:ring-ring"
+              className="flex cursor-pointer items-start gap-3 rounded-3xl bg-card p-4 text-card-foreground has-focus-visible:ring-3 has-focus-visible:ring-foreground"
             >
               <input
                 type="radio"
@@ -164,21 +161,41 @@ function CreateRoomPage() {
           </>
         )}
         {failed && (
-          <p ref={scrollTo} role="alert" className="text-sm text-destructive">
+          <p ref={scrollTo} role="alert" className="text-sm font-medium">
             The room could not be created. Check your connection, wait a minute and try again.
           </p>
         )}
         <div className="flex justify-end gap-2">
           {choosingPin ? (
-            <Button type="button" variant="ghost" size="xl" onClick={() => setChoosingPin(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xl"
+              className="focus-visible:ring-primary-foreground"
+              onClick={() => setChoosingPin(false)}
+            >
               Back
             </Button>
           ) : (
-            <Link to="/" className={buttonVariants({ variant: 'ghost', size: 'xl' })}>
+            <Link
+              to="/"
+              className={buttonVariants({
+                variant: 'ghost',
+                size: 'xl',
+                className: 'focus-visible:ring-primary-foreground',
+              })}
+            >
               Cancel
             </Link>
           )}
-          <Button type="submit" size="xl" disabled={!hydrated || creating} focusableWhenDisabled>
+          <Button
+            type="submit"
+            variant="outline"
+            size="xl"
+            className="text-foreground focus-visible:ring-foreground"
+            disabled={!hydrated || creating}
+            focusableWhenDisabled
+          >
             {creating ? 'Creating…' : kind === 'private' && !choosingPin ? 'Next' : 'Create'}
           </Button>
         </div>

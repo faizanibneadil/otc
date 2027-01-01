@@ -50,6 +50,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
     const typedPin = typedPinRef.current
     if (typedPin) url.searchParams.set('pin', typedPin)
     let failures = 0
+    let joined = false
     let retryTimer: ReturnType<typeof setTimeout>
     let waitTimer: ReturnType<typeof setInterval>
     let disconnect: (() => void) | undefined
@@ -73,7 +74,9 @@ export function useChatRoom(roomId: string, createdPin?: string) {
         socket.close()
       }
 
-      const reconnect = (delay = Math.min(1000 * 2 ** failures++, MAX_RETRY_DELAY)) => {
+      // Every second until the first connection: where most attempts fail, longer waits keep people out
+      const nextDelay = () => (joined ? Math.min(1000 * 2 ** failures++, MAX_RETRY_DELAY) : 1000)
+      const reconnect = (delay = nextDelay()) => {
         disconnect?.()
         askServerRef.current = undefined
         setStatus('connecting')
@@ -102,6 +105,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
         switch (event.type) {
           case 'welcome':
             failures = 0
+            joined = true
             askServerRef.current = () => reconnect(0)
             clockOffset = Date.now() - event.now
             ownId = event.senderId

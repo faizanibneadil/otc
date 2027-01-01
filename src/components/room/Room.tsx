@@ -274,7 +274,7 @@ function Progress({ children }: { children: ReactNode }) {
         {children}
       </p>
       {slow && (
-        <p className="text-base text-balance">
+        <p className="text-sm text-balance text-primary-foreground/80">
           This is taking longer than usual. We keep trying while this page is open. If it does not
           work, try another network, such as mobile data, or another browser.
         </p>

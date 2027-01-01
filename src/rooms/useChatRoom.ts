@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type ChatMessage, ROOM_ENDED_CODE, type ServerEvent, type Voice } from '@/rooms/protocol'
+import {
+  type ChatMessage,
+  LEFT_CODE,
+  PIN_NEEDED_CODE,
+  ROOM_ENDED_CODE,
+  type ServerEvent,
+  TOO_MANY_PINS_CODE,
+  type Voice,
+} from '@/rooms/protocol'
 
 const MAX_RETRY_DELAY = 10_000
 /** A phone that changes networks can keep a dead socket that never reports its close. */
@@ -7,9 +15,17 @@ const ECHO_TIMEOUT = 10_000
 /** A voice message can take much longer to upload on a slow connection. */
 const VOICE_ECHO_TIMEOUT = 60_000
 
-/** Joins a room and stays in it until it ends, reconnecting when the network drops. */
-export function useChatRoom(roomId: string) {
-  const [status, setStatus] = useState<'connecting' | 'open' | 'ended'>('connecting')
+/**
+ * Joins a room and stays in it until it ends, reconnecting when the network drops. `createdPin` is
+ * the PIN of a private room that this person just created.
+ */
+export function useChatRoom(roomId: string, createdPin?: string) {
+  const [status, setStatus] = useState<'connecting' | 'open' | 'locked' | 'ended'>('connecting')
+  /** Set while a private room keeps this person out. */
+  const [pinProblem, setPinProblem] = useState<'missing' | 'wrong' | 'too-many'>()
+  /** Of a private room, once inside. */
+  const [pin, setPin] = useState<string>()
+  const typedPinRef = useRef(createdPin)
   const [senderId, setSenderId] = useState<string>()
   const [name, setName] = useState<string>()
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -29,7 +45,7 @@ export function useChatRoom(roomId: string) {
   /** Returns false when there is no connection to send on. */
   const sendVoiceRef = useRef<(voice: Voice) => boolean>(undefined)
   const askServerRef = useRef<() => void>(undefined)
-  const ended = status === 'ended'
+  const stopped = status === 'ended' || status === 'locked'
   /**
    * When the time is up, joins again to ask the room. Only its answer counts: after a locked phone or
    * a lost network, `closesAt` can be older than messages that kept the room open.
@@ -37,14 +53,17 @@ export function useChatRoom(roomId: string) {
   const checkEnded = useCallback(() => askServerRef.current?.(), [])
 
   useEffect(() => {
-    if (ended) return
+    if (stopped) return
 
     const url = new URL(`/api/rooms/${roomId}?_pk=${privateKey(roomId)}`, location.href)
     url.protocol = url.protocol.replace('http', 'ws')
+    const typedPin = typedPinRef.current
+    if (typedPin) url.searchParams.set('pin', typedPin)
     let failures = 0
+    let joined = false
     let retryTimer: ReturnType<typeof setTimeout>
     let waitTimer: ReturnType<typeof setInterval>
-    let disconnect: (() => void) | undefined
+    let disconnect: ((code?: number) => void) | undefined
 
     function connect() {
       const socket = new WebSocket(url)
@@ -73,13 +92,15 @@ export function useChatRoom(roomId: string) {
         echoTimer = setTimeout(reconnect, uploading ? VOICE_ECHO_TIMEOUT : ECHO_TIMEOUT)
       }
 
-      disconnect = () => {
+      disconnect = (code) => {
         clearTimeout(echoTimer)
         socket.onmessage = socket.onclose = null
-        socket.close()
+        socket.close(code)
       }
 
-      const reconnect = (delay = Math.min(1000 * 2 ** failures++, MAX_RETRY_DELAY)) => {
+      // Every second until the first connection: where most attempts fail, longer waits keep people out
+      const nextDelay = () => (joined ? Math.min(1000 * 2 ** failures++, MAX_RETRY_DELAY) : 1000)
+      const reconnect = (delay = nextDelay()) => {
         disconnect?.()
         askServerRef.current = undefined
         setStatus('connecting')
@@ -105,18 +126,27 @@ export function useChatRoom(roomId: string) {
         return true
       }
 
-      socket.onclose = ({ code }) => (code === ROOM_ENDED_CODE ? setStatus('ended') : reconnect())
+      socket.onclose = ({ code }) => {
+        if (code === ROOM_ENDED_CODE) setStatus('ended')
+        else if (code === PIN_NEEDED_CODE || code === TOO_MANY_PINS_CODE) {
+          setPinProblem(code === TOO_MANY_PINS_CODE ? 'too-many' : typedPin ? 'wrong' : 'missing')
+          setStatus('locked')
+        } else reconnect()
+      }
 
       socket.onmessage = ({ data }) => {
         const event = JSON.parse(data) as ServerEvent
         switch (event.type) {
           case 'welcome':
             failures = 0
+            joined = true
             askServerRef.current = () => reconnect(0)
             clockOffset = Date.now() - event.now
             ownId = event.senderId
             setSenderId(event.senderId)
             setName(event.name)
+            setPin(event.pin)
+            setPinProblem(undefined)
             // The room does not keep recordings, so the ones heard here stay playable after a reconnect
             setMessages((previous) =>
               event.messages.map(
@@ -164,9 +194,9 @@ export function useChatRoom(roomId: string) {
     return () => {
       clearTimeout(retryTimer)
       clearInterval(waitTimer)
-      disconnect?.()
+      disconnect?.(LEFT_CODE)
     }
-  }, [roomId, ended])
+  }, [roomId, stopped])
 
   function send() {
     const text = draft.trim()
@@ -179,8 +209,16 @@ export function useChatRoom(roomId: string) {
     if (!sendVoiceRef.current?.(voice)) setUnsentVoice(voice)
   }
 
+  function enterPin(typedPin: string) {
+    typedPinRef.current = typedPin
+    setStatus('connecting')
+  }
+
   return {
     status,
+    pinProblem,
+    enterPin,
+    pin,
     senderId,
     name,
     messages,
@@ -198,7 +236,7 @@ export function useChatRoom(roomId: string) {
   }
 }
 
-/** Kept for the tab's lifetime, so own messages stay "mine" after a refresh. One per room, so rooms cannot be linked. */
+/** Kept for the tab's lifetime, so own messages stay "mine" after a refresh. One per room name, so rooms cannot be linked. */
 function privateKey(roomId: string) {
   const name = `room-key:${roomId}`
   try {

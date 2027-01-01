@@ -18,11 +18,12 @@ pnpm test:e2e   # needs a Playwright Chromium
 
 ## Room API
 
-- `POST /api/rooms` creates a room and returns `{ "roomId": "..." }`. One IP address can create about 10 rooms per minute, then gets status `429`.
-- `GET /api/rooms/:roomId` is the room's WebSocket. Events are JSON, typed in `src/rooms/protocol.ts`. Pass a random private `?_pk=` to keep the same `senderId` after a refresh (at most 256 bytes, longer gets status `400`). One IP address can join about 60 times per minute, then gets status `429`. Browsers hide that status from scripts, so reconnect with growing delays.
+- `POST /api/rooms` creates a room and returns `{ "roomId": "friday-plans" }`. The JSON body can have a `name` (up to 30 characters, random if left out) and a 4-digit `pin`, which makes the room private. The ID is the name in lower case with hyphens. Status `409` means that an open room has the name, `400` that the name or PIN is not valid.
+- `GET /api/rooms` is a WebSocket with the list of open rooms (the newest 50), sent again on every change. One IP address can create about 10 rooms per minute, then gets status `429`.
+- `GET /api/rooms/:roomId` is the room's WebSocket. Events are JSON, typed in `src/rooms/protocol.ts`. A private room also needs `?pin=`, or it closes the socket with code `4401`, and with `4429` after too many wrong PINs (10 in a minute from one IP address, 100 in total). Pass a random private `?_pk=` to keep the same `senderId`, and get back in without the PIN, after a refresh (at most 256 bytes, longer gets status `400`). One IP address can join about 60 times per minute, then gets status `429`. Browsers hide that status from scripts, so reconnect with growing delays.
 - One sender can send 10 messages in 10 seconds, one IP address 50 across all rooms, and a whole room 100. A message over the limit is not saved or shown to anyone; its sender gets a `rate-limited` event with the text and how long to wait.
 - A voice message (up to 60 seconds) counts as five messages. The room passes its audio on to the connected people and never stores it, so the history only shows that there was one.
-- A room deletes itself 5 minutes after its last message (or its creation), and always 1 hour after creation. Sockets then close with code `4404`, which is also what an unknown room ID gets.
+- A room deletes itself when the last person leaves (close code `4000`), 1 minute after the last connection is lost in any other way, 5 minutes after its last message (or its creation), and always 1 hour after creation. Sockets then close with code `4404`, which is also what an unknown room ID gets.
 
 ## Deploy
 

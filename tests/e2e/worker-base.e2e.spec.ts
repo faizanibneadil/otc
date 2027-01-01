@@ -53,7 +53,9 @@ test.describe('app shell', () => {
 
   test('header, main and footer are separate landmarks', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('banner').getByRole('link', { name: 'OTC by DevSlix' })).toBeVisible()
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: 'OTC by DevSlix' }),
+    ).toBeVisible()
     await expect(page.getByRole('main')).toHaveCount(1)
     await expect(page.getByRole('contentinfo')).toBeVisible()
   })
@@ -64,7 +66,9 @@ test.describe('app shell', () => {
     await expect
       .poll(() =>
         page.evaluate(() =>
-          [...document.fonts].some((f) => f.family.includes('Inter Variable') && f.status === 'loaded'),
+          [...document.fonts].some(
+            (f) => f.family.includes('Inter Variable') && f.status === 'loaded',
+          ),
         ),
       )
       .toBe(true)
@@ -76,7 +80,9 @@ test.describe('app shell', () => {
       for (const path of ['/', '/missing']) {
         await page.goto(path)
         await expect(page.locator('h1')).toBeVisible()
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        )
       }
     })
   }

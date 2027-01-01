@@ -4,14 +4,21 @@ import { randomName } from '@/rooms/names.server'
 import { isWithinLimit, networkOf } from '@/rooms/network.server'
 import {
   type ChatMessage,
+  LEFT_CODE,
   parseClientEvent,
+  PIN_NEEDED_CODE,
   ROOM_ENDED_CODE,
   type ServerEvent,
+  TOO_MANY_PINS_CODE,
 } from '@/rooms/protocol'
+import { getLobby } from '@/rooms/rooms.server'
 
 const MINUTE = 60_000
 const IDLE_LIMIT = 5 * MINUTE
-const MAX_LIFETIME = 60 * MINUTE
+export const MAX_LIFETIME = 60 * MINUTE
+
+/** How long an empty room waits when nobody left on purpose: a refresh or a lost network looks the same. */
+const EMPTY_LIMIT = MINUTE
 
 // shortcut: people who join see only the latest messages, add paging if rooms get busier than this
 const HISTORY_LIMIT = 500
@@ -25,13 +32,19 @@ const ROOM_LIMIT = 100
 /** A voice message counts as this many, because everyone in the room has to download it. */
 const VOICE_COST = 5
 
+// Wrong PINs allowed per network in a minute, and in the room's whole life. Everyone can see the
+// room on the home page, so without the second limit many networks together could try all 10,000.
+const NETWORK_PIN_LIMIT = 10
+const ROOM_PIN_LIMIT = 100
+
 type StoredMessage = Omit<ChatMessage, 'voice'>
 type Participant = { senderId: string; name: string; network?: string }
-type Send = Omit<Participant, 'name'> & { sentAt: number }
+type Attempt = { network?: string; sentAt: number }
+type Send = Attempt & { senderId: string }
 
 /**
- * One chat room. It exists from `create()` until its alarm fires, which deletes everything:
- * 5 minutes after the last message, and never later than 1 hour after creation.
+ * One chat room. It exists from `create()` until `end()`, which deletes everything: when the last
+ * person leaves, 5 minutes after the last message, and never later than 1 hour after creation.
  */
 export class ChatRoom extends Server {
   static options = { hibernate: true }
@@ -42,8 +55,16 @@ export class ChatRoom extends Server {
    */
   private recentSends: Send[] = []
 
-  /** Called by the Worker, once per room, before anyone joins. */
-  async create() {
+  /** Of the last minute. Lost when the room sleeps, but the room's own limit is stored. */
+  private recentWrongPins: Attempt[] = []
+
+  /** The last change to the home page's list, so that the next one waits for it. */
+  private listing: Promise<unknown> = Promise.resolve()
+
+  /** Called by the Worker before anyone joins. False if the room is open already. */
+  async create(pin?: string) {
+    if (this.expiresAt) return false
+
     this.ctx.storage.sql.exec(`
       CREATE TABLE messages (
         id INTEGER PRIMARY KEY,
@@ -59,11 +80,16 @@ export class ChatRoom extends Server {
     `)
     const createdAt = Date.now()
     this.ctx.storage.kv.put('createdAt', createdAt)
+    if (pin) this.ctx.storage.kv.put('pin', pin)
+    // Nobody is in it yet
+    this.ctx.storage.kv.put('emptyUntil', createdAt + IDLE_LIMIT)
     await this.ctx.storage.setAlarm(createdAt + IDLE_LIMIT)
+    return true
   }
 
   async fetch(request: Request) {
-    return this.expiresAt ? super.fetch(request) : roomEndedResponse()
+    const refusal = this.expiresAt ? await this.checkPin(request) : ROOM_ENDED_CODE
+    return refusal ? refusedResponse(refusal) : super.fetch(request)
   }
 
   async onStart() {
@@ -75,17 +101,20 @@ export class ChatRoom extends Server {
   async onConnect(connection: Connection<Participant>, { request }: ConnectionContext) {
     const senderId = await publicId(connection.id)
 
-    const { expiresAt } = this
-    if (!expiresAt) return endConnection(connection)
+    if (!this.expiresAt) return endConnection(connection)
+    // Gone already, and `onClose` has run
+    if (connection.readyState !== WebSocket.OPEN) return
 
+    if (this.ctx.storage.kv.delete('emptyUntil')) this.setListed(true)
     const name = this.nameOf(senderId)
     connection.setState({ senderId, name, network: networkOf(request) })
     send(connection, {
       type: 'welcome',
       senderId,
       name,
+      pin: this.ctx.storage.kv.get('pin'),
       messages: this.recentMessages(),
-      expiresAt,
+      expiresAt: this.expiresAt,
       now: Date.now(),
     })
     this.announcePeopleCount()
@@ -113,23 +142,53 @@ export class ChatRoom extends Server {
     this.announce({ type: 'message', message, expiresAt: this.expiresAt })
   }
 
-  onClose() {
+  onClose(_connection: Connection, code: number) {
     this.announcePeopleCount()
+    return this.endIfEmpty(code === LEFT_CODE)
   }
 
   onError(connection: Connection, error: unknown) {
     console.error('Room connection failed', error)
     connection.close(1011)
     this.announcePeopleCount()
+    return this.endIfEmpty(false)
   }
 
   async onAlarm() {
     const { expiresAt } = this
     // Messages extend the room without moving the alarm, which saves a database write for each one
     if (expiresAt && expiresAt > Date.now()) return this.ctx.storage.setAlarm(expiresAt)
+    await this.end()
+  }
 
+  private async endIfEmpty(leftOnPurpose: boolean) {
+    if (!this.expiresAt || [...this.getConnections()].length) return
+    if (leftOnPurpose) return this.end()
+
+    this.ctx.storage.kv.put('emptyUntil', Date.now() + EMPTY_LIMIT)
+    this.setListed(false)
+    await this.ctx.storage.setAlarm(this.expiresAt)
+  }
+
+  private async end() {
+    this.setListed(false)
     await this.ctx.storage.deleteAll()
     for (const connection of this.getConnections()) endConnection(connection)
+  }
+
+  /** The home page lists a room only while someone is in it. */
+  private setListed(isListed: boolean) {
+    const createdAt = this.ctx.storage.kv.get<number>('createdAt')
+    if (!createdAt) return
+    const isPrivate = Boolean(this.ctx.storage.kv.get('pin'))
+    this.listing = this.listing
+      .then(() =>
+        isListed
+          ? getLobby().add({ roomId: this.name, isPrivate }, createdAt)
+          : getLobby().remove(this.name, createdAt),
+      )
+      .catch((error) => console.error('Room list was not updated', error))
+    this.ctx.waitUntil(this.listing)
   }
 
   /** Undefined when the room was never created or has ended. */
@@ -141,7 +200,36 @@ export class ChatRoom extends Server {
       'SELECT sentAt FROM messages ORDER BY id DESC LIMIT 1',
     )
     const lastActivityAt = lastMessage?.sentAt ?? createdAt
-    return Math.min(lastActivityAt + IDLE_LIMIT, createdAt + MAX_LIFETIME)
+    const emptyUntil = this.ctx.storage.kv.get<number>('emptyUntil') ?? Infinity
+    return Math.min(lastActivityAt + IDLE_LIMIT, createdAt + MAX_LIFETIME, emptyUntil)
+  }
+
+  /** Returns the close code for someone who may not enter. People who were in already need no PIN again. */
+  private async checkPin(request: Request) {
+    const pin = this.ctx.storage.kv.get<string>('pin')
+    if (!pin) return undefined
+
+    const { searchParams } = new URL(request.url)
+    const key = searchParams.get('_pk')
+    if (key && this.knownName(await publicId(key))) return undefined
+
+    const typedPin = searchParams.get('pin')
+    if (!typedPin) return PIN_NEEDED_CODE
+
+    const now = Date.now()
+    const network = networkOf(request)
+    this.recentWrongPins = this.recentWrongPins.filter(({ sentAt }) => sentAt > now - MINUTE)
+    const byNetwork = this.recentWrongPins.filter((attempt) => attempt.network === network)
+    const wrongPins = this.ctx.storage.kv.get<number>('wrongPins') ?? 0
+    // Before looking at the PIN, or a right guess would still be let in
+    if (wrongPins >= ROOM_PIN_LIMIT || byNetwork.length >= NETWORK_PIN_LIMIT) {
+      return TOO_MANY_PINS_CODE
+    }
+    if (typedPin === pin) return undefined
+
+    this.recentWrongPins.push({ network, sentAt: now })
+    this.ctx.storage.kv.put('wrongPins', wrongPins + 1)
+    return PIN_NEEDED_CODE
   }
 
   /** Counts a message `cost` times towards the limits. Returns 0, or the milliseconds to wait if it is refused. */
@@ -167,13 +255,19 @@ export class ChatRoom extends Server {
     return RATE_PERIOD
   }
 
-  /** The name this person already has in the room, or a new one that nobody else had in it. */
-  private nameOf(senderId: string) {
+  /** Undefined for someone who has not been in the room yet. */
+  private knownName(senderId: string) {
     const [person] = this.ctx.storage.sql.exec<{ name: string }>(
       'SELECT name FROM people WHERE senderId = ?',
       senderId,
     )
-    if (person) return person.name
+    return person?.name
+  }
+
+  /** The name this person already has in the room, or a new one that nobody else had in it. */
+  private nameOf(senderId: string) {
+    const known = this.knownName(senderId)
+    if (known) return known
 
     for (let attempt = 1; ; attempt++) {
       // A number after ten taken names, so that a crowded room never runs out
@@ -233,10 +327,10 @@ function endConnection(connection: Connection) {
  * Accepts the socket only to close it, because browsers hide the status of a refused one.
  * A close from `onConnect` would reach the browser about 10 seconds late.
  */
-function roomEndedResponse() {
+function refusedResponse(code: number) {
   const { 0: client, 1: server } = new WebSocketPair()
   server.accept()
-  server.close(ROOM_ENDED_CODE, 'Room ended')
+  server.close(code)
   return new Response(null, { status: 101, webSocket: client })
 }
 

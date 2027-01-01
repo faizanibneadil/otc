@@ -46,7 +46,7 @@ const newRoom = async (request: APIRequestContext) =>
 test.describe('in a browser that can install apps', () => {
   test('there is no install button until the browser offers it', async ({ page }) => {
     await open(page)
-    await expect(page.getByRole('button', { name: 'Create a new room' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Join room' })).toBeEnabled()
     await expect(installButton(page)).toHaveCount(0)
     // true: the browser keeps its own install bar away
     expect(await offerInstall(page)).toBe(true)
@@ -63,7 +63,7 @@ test.describe('in a browser that can install apps', () => {
     await page.goto('/', { waitUntil: 'commit' })
     await expect(page.getByRole('contentinfo')).toBeAttached()
     await offerInstall(page)
-    await expect(page.getByRole('button', { name: 'Create a new room' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Join room' })).toBeDisabled()
 
     load()
     await expect(installButton(page)).toBeVisible()
@@ -109,7 +109,7 @@ test.describe('in a browser that can install apps', () => {
     await expect.poll(() => prompts(page)).toBe(1)
 
     await page.getByRole('banner').getByRole('link', { name: 'OTC' }).click()
-    await expect(page.getByRole('button', { name: 'Create a new room' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Join room' })).toBeEnabled()
     await expect(installButton(page)).toBeVisible()
   })
 })
@@ -135,10 +135,10 @@ for (const [width, height] of [
       await open(page)
       const title = page.getByRole('heading', { level: 1 })
       const others = [
-        page.getByRole('banner').getByRole('button', { name: 'Create room' }),
+        page.getByRole('banner').getByRole('link', { name: 'Create room' }),
         title,
-        page.getByRole('button', { name: 'Create a new room' }),
-        page.getByLabel('Room ID'),
+        page.getByRole('link', { name: 'Create a new room' }),
+        page.getByLabel('Room name'),
         page.getByRole('button', { name: 'Join room' }),
         page.getByRole('contentinfo'),
       ]
@@ -275,7 +275,7 @@ test.describe('on an iPhone', () => {
     await expect(installButton(page)).toBeHidden()
     await page.getByRole('button', { name: 'Got it' }).click()
     // an open dialog would keep the page behind it blocked
-    await page.getByLabel('Room ID').click()
+    await page.getByLabel('Room name').click()
   })
 
   test('there is no button inside the installed app', async ({ page }) => {
@@ -285,7 +285,7 @@ test.describe('on an iPhone', () => {
         original(query.includes('display-mode: standalone') ? 'all' : query)
     })
     await open(page)
-    await expect(page.getByRole('button', { name: 'Create a new room' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Join room' })).toBeEnabled()
     await expect(installButton(page)).toHaveCount(0)
   })
 })
@@ -302,7 +302,7 @@ test.describe('with the user agent of a Mac', () => {
         Object.defineProperty(navigator, 'maxTouchPoints', { get: () => value })
       }, touchPoints)
       await open(page)
-      await expect(page.getByRole('button', { name: 'Create a new room' })).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'Join room' })).toBeEnabled()
       await expect(installButton(page)).toHaveCount(touchPoints ? 1 : 0)
     })
   }
@@ -355,7 +355,7 @@ test.describe('without internet', () => {
       })
       await expect(page).not.toHaveTitle("You're offline | OTC")
       await expect(page).toHaveURL(path)
-      await expect(page.getByRole('button', { name: 'Create a new room' })).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'Join room' })).toBeEnabled()
     })
   }
 

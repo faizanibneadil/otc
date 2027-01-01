@@ -43,21 +43,22 @@ function AnonymousChatRoomPage() {
       </LegalSection>
       <LegalSection title="You choose who is in the room">
         <p>
-          OTC does not match you with strangers, and there is no public list of rooms. A room has a
-          random ID, and people get in because someone gave them that ID or the link. Anyone who has
-          it can pass it on, so watch the people count if the conversation is private.
+          Make the room private and choose a PIN, and only people who have the PIN get in. Anyone
+          who has it can pass it on, so watch the people count. A public room is open to every
+          visitor of the home page, strangers included. The names of both kinds of room are shown
+          there, so leave your own name out of it.
         </p>
       </LegalSection>
       <LegalSection title="When anonymous questions help">
         <p>
           In a class, a workshop or a team meeting, some people only ask when their name is not on
-          the question. Create a room, put its ID on the screen, and let everyone write from their
-          own phone. Nobody has to install or register anything first.
+          the question. Create a private room, put its name and PIN on the screen, and let everyone
+          write from their own phone. Nobody has to install or register anything first.
         </p>
         <p>
-          The room closes one hour after you create it, or earlier if nobody writes for five
-          minutes. For a longer session, open a second room at the break. Copy the questions you
-          want to keep before the room closes.
+          The room closes one hour after you create it, or earlier if nobody writes for five minutes
+          or everyone leaves. For a longer session, open a second room at the break. Copy the
+          questions you want to keep before the room closes.
         </p>
       </LegalSection>
       <LegalSection title="What is not allowed">

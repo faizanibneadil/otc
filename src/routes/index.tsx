@@ -1,11 +1,11 @@
-import { createFileRoute, useHydrated } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
 import { Footer } from '@/components/landing/Footer'
 import { InstallBubble } from '@/components/landing/InstallBubble'
+import { OpenRooms } from '@/components/landing/OpenRooms'
 import { RoomStarter } from '@/components/landing/RoomStarter'
-import { useCreateRoom } from '@/components/landing/useCreateRoom'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { SITE_URL } from '@/lib/site'
 
 const title = 'Temporary Chat Rooms, No Sign-Up | OTC One Time Chat'
@@ -32,9 +32,6 @@ export const Route = createFileRoute('/')({
 })
 
 function HomePage() {
-  const hydrated = useHydrated()
-  const create = useCreateRoom()
-
   return (
     <>
       {/* One screen high. The equal rows around <main> keep it in the exact centre despite the header. */}
@@ -43,16 +40,16 @@ function HomePage() {
           <Header
             className="flex-wrap border-transparent"
             nav={
-              <Button
-                variant="outline"
-                size="lg"
-                className="text-foreground focus-visible:ring-foreground"
-                onClick={create.createRoom}
-                disabled={!hydrated || create.creating}
-                focusableWhenDisabled
+              <Link
+                to="/create"
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'lg',
+                  className: 'text-foreground focus-visible:ring-foreground',
+                })}
               >
                 Create room
-              </Button>
+              </Link>
             }
           />
           {/* Keeps its height while empty, so nothing moves when the button appears. Uses the header's
@@ -66,8 +63,10 @@ function HomePage() {
           <h1 className="max-w-full font-heading text-4xl font-bold tracking-tight text-balance wrap-break-word md:text-5xl">
             Start a chat that disappears
           </h1>
-          <RoomStarter {...create} />
+          <RoomStarter />
         </main>
+        {/* In the last row, so that rooms coming and going move nothing */}
+        <OpenRooms />
       </div>
       <AdSlot />
       <Footer />

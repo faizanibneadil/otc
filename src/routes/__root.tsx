@@ -20,7 +20,7 @@ export const Route = createRootRoute({
       {
         name: 'description',
         content:
-          'Create a temporary chat room, share its ID and talk. No sign-up. The room closes after five minutes without a message.',
+          'Create a temporary chat room, share its name and talk. No sign-up. The room is deleted when everyone has left.',
       },
       // The preview card when a link to the site or to a room is shared
       { property: 'og:site_name', content: 'One Time Chat' },

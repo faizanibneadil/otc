@@ -23,7 +23,7 @@ export function RoomStarter() {
   }
 
   return (
-    <div className="w-full max-w-2xl rounded-[2rem] bg-card p-3 text-left text-card-foreground shadow-xl shadow-black/15">
+    <div className="w-full max-w-2xl rounded-4xl bg-card p-3 text-left text-card-foreground shadow-xl shadow-black/15">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <Link to="/create" className={buttonVariants({ size: 'xl' })}>
           Create a new room

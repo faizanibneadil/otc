@@ -61,7 +61,8 @@ function GroupChatWithoutAppPage() {
             timer.
           </li>
           <li>
-            There are no notifications. People see new messages while they have the page open.
+            There are no push notifications. A new message plays a sound, but only while the room is
+            open.
           </li>
           <li>
             There is no admin who can remove someone. If the PIN reaches the wrong person, start a

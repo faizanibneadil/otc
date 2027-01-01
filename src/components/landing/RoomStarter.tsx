@@ -1,14 +1,11 @@
-import { useHydrated, useNavigate } from '@tanstack/react-router'
+import { Link, useHydrated, useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useId, useRef, useState } from 'react'
-import type { useCreateRoom } from '@/components/landing/useCreateRoom'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { parseRoomId } from '@/rooms/protocol'
+import { MAX_ROOM_NAME_LENGTH, parseRoomId } from '@/rooms/protocol'
 
-type RoomStarterProps = ReturnType<typeof useCreateRoom>
-
-/** Create a new room, or join one with its ID. Both open `/room/<id>`. */
-export function RoomStarter({ createRoom, creating, createError }: RoomStarterProps) {
+/** Create a new room, or join one with its name. Joining opens `/room/<id>`. */
+export function RoomStarter() {
   const navigate = useNavigate()
   // A press does nothing until the JavaScript has loaded, so the buttons look disabled until then
   const hydrated = useHydrated()
@@ -28,24 +25,19 @@ export function RoomStarter({ createRoom, creating, createError }: RoomStarterPr
   return (
     <div className="w-full max-w-2xl rounded-4xl bg-card p-3 text-left text-card-foreground shadow-xl shadow-black/15">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <Button
-          size="xl"
-          onClick={createRoom}
-          disabled={!hydrated || creating}
-          focusableWhenDisabled
-        >
-          {creating ? 'Creating room…' : 'Create a new room'}
-        </Button>
+        <Link to="/create" className={buttonVariants({ size: 'xl' })}>
+          Create a new room
+        </Link>
         <span className="text-center text-sm text-muted-foreground">or</span>
         <form onSubmit={joinRoom} noValidate className="flex min-w-0 flex-1 flex-wrap gap-2">
           <label htmlFor={inputId} className="sr-only">
-            Room ID
+            Room name
           </label>
           <Input
             ref={inputRef}
             id={inputId}
             name="room"
-            placeholder="Room ID"
+            placeholder="Room name"
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
@@ -62,13 +54,8 @@ export function RoomStarter({ createRoom, creating, createError }: RoomStarterPr
       <div role="alert" className="px-3 text-sm text-destructive">
         {joinError && (
           <p id={errorId} className="pt-3">
-            That isn&apos;t a room ID. It has 10 letters and numbers, like{' '}
-            <span className="room-id">k7m2x9p4qd</span>.
-          </p>
-        )}
-        {createError && (
-          <p className="pt-3">
-            The room could not be created. Check your connection, wait a minute and try again.
+            Type the name of a room or paste its link. Names have up to {MAX_ROOM_NAME_LENGTH}{' '}
+            letters and numbers.
           </p>
         )}
       </div>

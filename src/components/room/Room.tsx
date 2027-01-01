@@ -1,53 +1,124 @@
-import { Link, useHydrated } from '@tanstack/react-router'
-import { Users } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronUp,
+  LoaderCircle,
+  Lock,
+  Mic,
+  SendHorizontal,
+  Trash2,
+  Users,
+} from 'lucide-react'
 import {
   type FormEvent,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react'
 import { AdSlot } from '@/components/AdSlot'
 import { Header } from '@/components/Header'
+import { RedPage } from '@/components/RedPage'
 import { InstallBubble } from '@/components/landing/InstallBubble'
 import { RoomStarter } from '@/components/landing/RoomStarter'
-import { useCreateRoom } from '@/components/landing/useCreateRoom'
 import { Countdown } from '@/components/room/Countdown'
 import { CopyLinkButton } from '@/components/room/CopyLinkButton'
 import { MessageList } from '@/components/room/MessageList'
+import { PinInput } from '@/components/room/PinInput'
+import { RoomAvatar } from '@/components/room/RoomAvatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { MAX_MESSAGE_LENGTH } from '@/rooms/protocol'
+import { cn, formatTime } from '@/lib/utils'
+import { isPin, MAX_MESSAGE_LENGTH, roomName, type Voice } from '@/rooms/protocol'
 import { useChatRoom } from '@/rooms/useChatRoom'
+import { useVoiceRecorder } from '@/rooms/useVoiceRecorder'
 
-export function Room({ roomId }: { roomId: string }) {
-  const room = useChatRoom(roomId)
-  const { status, senderId, name, peopleCount, closesAt, draft, waitSeconds } = room
+/** How far to slide from the microphone button, in pixels. */
+const CANCEL_DISTANCE = 100
+const LOCK_DISTANCE = 70
+
+type RoomProps = { roomId: string; createdPin?: string }
+
+export function Room({ roomId, createdPin }: RoomProps) {
+  const room = useChatRoom(roomId, createdPin)
+  const { status, senderId, name, peopleCount, closesAt, draft, waitSeconds, unsentVoice } = room
   const scrollerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const hydrated = useHydrated()
-  // Not autoFocus: that would focus the input while it is still read-only
+  const sendButtonRef = useRef<HTMLButtonElement>(null)
+  const holdStartRef = useRef({ x: 0, y: 0 })
+  const recorder = useVoiceRecorder(status !== 'ended', (voice, sendNow) => {
+    if (sendNow) sendVoice(voice)
+    else room.setUnsentVoice(voice)
+  })
+  const { phase } = recorder
+  const { muteSoundRef } = room
   useEffect(() => {
-    if (hydrated) inputRef.current?.focus()
-  }, [hydrated])
+    muteSoundRef.current = phase !== 'idle'
+  }, [muteSoundRef, phase])
   useScrollAnchor(scrollerRef, room.messages)
 
   if (status === 'ended') return <RoomClosed />
+  if (room.pinProblem) {
+    return (
+      <PinForm
+        roomId={roomId}
+        problem={room.pinProblem}
+        checking={status === 'connecting'}
+        onSubmit={room.enterPin}
+      />
+    )
+  }
+  // Only until the first connection: a drop during the chat keeps the messages on the screen
+  if (!senderId) return <Connecting roomId={roomId} />
 
   const tooLong = draft.trim().length > MAX_MESSAGE_LENGTH
-  const canSend = status === 'open' && !waitSeconds && !tooLong
+  const ready = status === 'open' && !waitSeconds
+  const canSend =
+    phase === 'locked' || (phase === 'idle' && ready && (unsentVoice !== undefined || !tooLong))
 
   function send(event: FormEvent) {
     event.preventDefault()
     if (!canSend) return
+    if (phase === 'locked') return recorder.stop('send')
+    if (unsentVoice) return sendVoice(unsentVoice)
     room.send()
+    scrollToNewest()
+  }
+
+  function sendVoice(voice: Voice) {
+    room.sendVoice(voice)
+    scrollToNewest()
+  }
+
+  function scrollToNewest() {
     // The list is laid out from the bottom, so 0 is the newest message
     scrollerRef.current?.scrollTo({ top: 0 })
   }
 
+  function hold(event: PointerEvent) {
+    if (event.button !== 0) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    holdStartRef.current = { x: event.clientX, y: event.clientY }
+    void recorder.start('holding')
+  }
+
+  function slide(event: PointerEvent) {
+    if (phase !== 'holding') return
+    if (holdStartRef.current.x - event.clientX > CANCEL_DISTANCE) recorder.stop('discard')
+    else if (holdStartRef.current.y - event.clientY > LOCK_DISTANCE) recorder.lock()
+  }
+
+  function discardVoice() {
+    recorder.stop('discard')
+    room.setUnsentVoice(undefined)
+  }
+
   let notice: ReactNode = null
-  if (status === 'connecting') notice = senderId ? 'Connection lost. Reconnecting…' : 'Connecting…'
+  if (phase === 'holding') notice = 'Release to send, slide up to lock'
+  else if (phase === 'locked') notice = 'Recording. Press send when you are done.'
+  else if (status === 'connecting') notice = 'Connection lost. Reconnecting…'
   else if (waitSeconds) {
     notice = (
       <>
@@ -56,11 +127,24 @@ export function Room({ roomId }: { roomId: string }) {
         <span aria-hidden="true">Try again in {waitSeconds} sec.</span>
       </>
     )
-  } else if (tooLong) notice = `Messages can have up to ${MAX_MESSAGE_LENGTH} characters.`
-  else {
+  } else if (room.sendingVoice) notice = 'Sending voice message…'
+  else if (unsentVoice) notice = 'Your voice message is not sent yet.'
+  else if (tooLong) notice = `Messages can have up to ${MAX_MESSAGE_LENGTH} characters.`
+  else if (recorder.failed && !draft) {
+    notice =
+      recorder.failed === 'microphone'
+        ? 'Cannot use the microphone. Allow it in your browser and try again.'
+        : 'The recording did not work. Try again.'
+  } else {
     notice = (
       <>
         You are <span className="font-medium">{name}</span>
+        {room.pin && (
+          <>
+            {' '}
+            · Room PIN <span className="font-medium select-all">{room.pin}</span>
+          </>
+        )}
       </>
     )
   }
@@ -71,10 +155,13 @@ export function Room({ roomId }: { roomId: string }) {
         compact
         className="border-transparent bg-primary px-4 py-3 text-primary-foreground sm:px-6"
         nav={
-          <div className="flex items-center gap-2 text-sm sm:gap-5">
-            <h1 className="room-id font-medium">
-              <span className="max-sm:sr-only">Room </span>
-              <span className="select-all">{roomId}</span>
+          <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-5">
+            <h1
+              dir="auto"
+              title={roomName(roomId)}
+              className="room-id truncate font-medium select-all"
+            >
+              {roomName(roomId)}
             </h1>
             {peopleCount !== undefined && (
               <span className="flex items-center gap-1.5 tabular-nums">
@@ -103,7 +190,7 @@ export function Room({ roomId }: { roomId: string }) {
             role="region"
             className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset sm:px-6"
           >
-            {senderId && <MessageList messages={room.messages} ownId={senderId} />}
+            <MessageList messages={room.messages} ownId={senderId} />
           </div>
 
           <form onSubmit={send} className="px-4 pt-3 pb-4 sm:px-6">
@@ -111,31 +198,109 @@ export function Room({ roomId }: { roomId: string }) {
               {notice}
             </p>
             <div className="flex gap-2">
-              <Input
-                ref={inputRef}
-                aria-label="Message"
-                placeholder="Message"
-                name="message"
-                dir="auto"
-                autoComplete="off"
-                enterKeyHint="send"
-                // Text typed before the JavaScript has loaded would be lost
-                readOnly={!hydrated}
-                value={draft}
-                onChange={(event) => room.setDraft(event.target.value)}
-                className="h-12 bg-card px-5 md:text-base"
-              />
+              <div className="relative min-w-0 flex-1">
+                <Input
+                  ref={inputRef}
+                  autoFocus
+                  aria-label="Message"
+                  placeholder="Message"
+                  name="message"
+                  dir="auto"
+                  autoComplete="off"
+                  enterKeyHint="send"
+                  value={draft}
+                  onChange={(event) => room.setDraft(event.target.value)}
+                  className="h-12 bg-card px-5 md:text-base"
+                />
+                {/* On top of the input, which keeps its focus: otherwise a phone's keyboard would close
+                  and move the microphone away from the finger that holds it */}
+                {(phase !== 'idle' || unsentVoice) && (
+                  <div className="absolute inset-0 flex items-center gap-3 rounded-3xl bg-card px-5">
+                    {phase !== 'holding' && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Delete voice message"
+                        className="-ml-2"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={({ detail }) => {
+                          discardVoice()
+                          // This button goes away, so a keyboard user would lose their place
+                          if (detail === 0) inputRef.current?.focus()
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                    {phase === 'idle' ? (
+                      <Mic aria-hidden="true" className="size-5 text-primary" />
+                    ) : (
+                      <span className="size-3 shrink-0 rounded-full bg-primary motion-safe:animate-pulse" />
+                    )}
+                    <span className="tabular-nums">
+                      {formatTime(phase === 'idle' ? unsentVoice!.seconds : recorder.seconds)}
+                    </span>
+                    {phase === 'holding' && (
+                      <span className="ml-auto flex items-center gap-1 text-sm whitespace-nowrap">
+                        <ChevronLeft aria-hidden="true" className="size-4" />
+                        <span>
+                          <span className="max-[22rem]:sr-only">Slide to </span>cancel
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className={cn('relative', (phase === 'locked' || unsentVoice) && 'hidden')}>
+                {phase === 'holding' && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-full mb-11 flex flex-col items-center gap-2 rounded-full bg-card py-3 shadow-md"
+                  >
+                    <Lock className="size-4" />
+                    <ChevronUp className="size-4 motion-safe:animate-bounce" />
+                  </span>
+                )}
+                <Button
+                  variant="outline"
+                  size="icon-xl"
+                  aria-label="Record voice message"
+                  disabled={room.sendingVoice}
+                  // Without touch-none, sliding would scroll the page and end the hold
+                  className={cn(
+                    'touch-none border-transparent bg-card [-webkit-touch-callout:none]',
+                    phase === 'holding' &&
+                      'z-10 scale-125 bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
+                  )}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onContextMenu={(event) => event.preventDefault()}
+                  onPointerDown={hold}
+                  onPointerMove={slide}
+                  onPointerUp={() => recorder.release('send')}
+                  // The browser or the phone interrupted, so this was not a decision to send
+                  onPointerCancel={() => recorder.release('keep')}
+                  // Keyboards and screen readers cannot hold, so for them it starts locked
+                  onClick={({ detail }) => {
+                    if (detail !== 0) return
+                    void recorder.start('locked')
+                    sendButtonRef.current?.focus()
+                  }}
+                >
+                  <Mic />
+                </Button>
+              </div>
               <Button
+                ref={sendButtonRef}
                 type="submit"
-                size="xl"
+                size="icon-xl"
+                aria-label="Send"
                 disabled={!canSend}
-                // Keeps keyboard focus on Send while it waits. Not before the first connection:
-                // until then only a really disabled button stops Enter from reloading the page.
-                focusableWhenDisabled={senderId !== undefined}
+                // Keeps keyboard focus on Send while it waits
+                focusableWhenDisabled
                 // Keeps the input focused, so a phone's keyboard stays open
                 onMouseDown={(event) => event.preventDefault()}
               >
-                Send
+                <SendHorizontal />
               </Button>
             </div>
           </form>
@@ -161,37 +326,108 @@ function useScrollAnchor(scrollerRef: RefObject<HTMLDivElement | null>, messages
 
 function RoomClosed() {
   return (
-    <div className="flex min-h-dvh flex-col bg-primary text-primary-foreground">
-      <Header className="border-transparent" />
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10 text-center sm:px-6">
-        <h1 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl">
-          This room is closed
-        </h1>
-        <p className="max-w-xl text-lg text-balance">
-          Rooms close after five minutes without a message, or one hour after they start. If this
-          one should be open, check its ID.
-        </p>
-        <RoomStarter {...useCreateRoom()} />
-        <LegalNote />
-      </main>
-    </div>
+    <RedPage>
+      <h1 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl">
+        This room is closed
+      </h1>
+      <p className="max-w-xl text-lg text-balance">
+        Rooms close when everyone has left, after five minutes without a message, or one hour after
+        they start. If this one should be open, check its name.
+      </p>
+      <RoomStarter />
+    </RedPage>
   )
 }
 
-/** For people who arrive by a room link and never see the home page footer. */
-function LegalNote() {
-  // New tabs, so that reading them does not leave the page
+const pinErrors = {
+  missing: undefined,
+  wrong: 'That PIN is not right.',
+  'too-many': 'Too many wrong PINs. Wait a minute and try again, or ask for a new room.',
+}
+
+type PinFormProps = {
+  roomId: string
+  problem: keyof typeof pinErrors
+  checking: boolean
+  onSubmit: (pin: string) => void
+}
+
+/** The door of a private room, for people from the home page and from a shared link. The fourth digit submits. */
+function PinForm({ roomId, problem, checking, onSubmit }: PinFormProps) {
+  const [pin, setPin] = useState('')
+  const [sentPin, setSentPin] = useState('')
+  const error = !checking && !pin && pinErrors[problem]
+
+  function changePin(typedPin: string) {
+    if (checking) return
+    if (!isPin(typedPin)) return setPin(typedPin)
+    setSentPin(typedPin)
+    setPin('')
+    onSubmit(typedPin)
+  }
+
   return (
-    <p className="text-center text-xs text-balance">
-      By using a room, you agree to our{' '}
-      <Link to="/terms" target="_blank" className="underline underline-offset-2">
-        Terms
-      </Link>
-      . See our{' '}
-      <Link to="/privacy" target="_blank" className="underline underline-offset-2">
-        Privacy Policy
-      </Link>
-      .
-    </p>
+    <RedPage>
+      <RoomHeading roomId={roomId} />
+      <p className="max-w-xl text-lg text-balance">
+        This room is private. Ask the person who created it for the PIN.
+      </p>
+      <PinInput
+        value={checking ? sentPin : pin}
+        onValueChange={changePin}
+        aria-invalid={Boolean(error)}
+        aria-describedby="pin-error"
+      />
+      <p id="pin-error" role="alert" className="font-medium empty:hidden">
+        {error}
+      </p>
+      {checking && <Progress>Checking the PIN…</Progress>}
+    </RedPage>
+  )
+}
+
+function Connecting({ roomId }: { roomId: string }) {
+  return (
+    <RedPage>
+      <RoomHeading roomId={roomId} />
+      <Progress>Connecting…</Progress>
+    </RedPage>
+  )
+}
+
+function RoomHeading({ roomId }: { roomId: string }) {
+  return (
+    <>
+      <RoomAvatar roomId={roomId} className="size-24" />
+      <h1 className="max-w-full font-heading text-4xl font-bold tracking-tight text-balance wrap-break-word md:text-5xl">
+        {roomName(roomId)}
+      </h1>
+    </>
+  )
+}
+
+const SLOW_AFTER = 8000
+
+/** Some networks let only a few connections through, so it says what to do when none works. */
+function Progress({ children }: { children: ReactNode }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return (
+    <div role="status" className="flex max-w-md flex-col items-center gap-3 text-lg">
+      <p className="flex items-center gap-2 font-medium">
+        <LoaderCircle aria-hidden="true" className="size-5 animate-spin motion-reduce:hidden" />
+        {children}
+      </p>
+      {slow && (
+        <p className="text-sm text-balance text-primary-foreground/80">
+          This is taking longer than usual. We keep trying while this page is open. If it does not
+          work, try another network, such as mobile data, or another browser.
+        </p>
+      )}
+    </div>
   )
 }

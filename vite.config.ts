@@ -15,6 +15,8 @@ export default defineConfig({
     tanstackStart({
       prerender: { enabled: true, autoSubfolderIndex: false },
       sitemap: { host: SITE_URL },
+      // noindex, so it does not belong in the sitemap
+      pages: [{ path: '/create', sitemap: { exclude: true } }],
     }),
     react(),
     tailwindcss(),

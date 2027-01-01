@@ -31,12 +31,14 @@ function ChatWithoutPhoneNumberPage() {
       <LegalSection title="How to do it with a buyer or a seller">
         <ol className="flex list-decimal flex-col gap-2 pl-5">
           <li>
-            <Link to="/">Create a room</Link> when you are both ready to talk, because an empty room
-            closes after five minutes without a message.
+            <Link to="/">Create a room</Link> when you are both ready to talk, and keep it open,
+            because a room closes when nobody is in it. Choose Private and a PIN, or any visitor of
+            the home page can join.
           </li>
           <li>
             Press Copy link at the top of the room (a chain icon on small phones), and paste the
-            link where you already talk, such as the messages of the website with the ad.
+            link where you already talk, such as the messages of the website with the ad. Send the
+            PIN with it.
           </li>
           <li>Agree on the price, the place and the time.</li>
           <li>
@@ -49,7 +51,8 @@ function ChatWithoutPhoneNumberPage() {
         <ul>
           <li>
             Neither of you can prove who you are in a room, so a stranger who says they are the
-            seller may be someone else. Send the link only through the ad or profile you trust.
+            seller may be someone else. Send the link and the PIN only through the ad or profile you
+            trust.
           </li>
           <li>
             Never send card numbers, passwords or codes that arrive on your phone. No honest buyer
@@ -65,8 +68,9 @@ function ChatWithoutPhoneNumberPage() {
       <LegalSection title="When a phone number is the better choice">
         <p>
           Use your number or an app when you need to reach the person next week, send photos or make
-          a call. A room holds text only and lasts for one hour at most. If you mainly want to know
-          who can see what, read about <Link to="/anonymous-chat-room">anonymous chat rooms</Link>.
+          a call. A room holds text and short voice messages, and lasts for one hour at most. If you
+          mainly want to know who can see what, read about{' '}
+          <Link to="/anonymous-chat-room">anonymous chat rooms</Link>.
         </p>
       </LegalSection>
     </LegalPage>

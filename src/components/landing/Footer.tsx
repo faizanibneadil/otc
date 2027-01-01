@@ -10,13 +10,14 @@ export function Footer() {
             <Logo />
           </div>
           <p>
-            OTC is short for One Time Chat. Create a temporary chat room, share its ID and talk,
-            with no sign-up. A room closes after five minutes without a message, and always within
-            an hour.
+            OTC is short for One Time Chat. Create a temporary chat room, share its name and talk,
+            with no sign-up. A room closes when everyone has left, after five minutes without a
+            message, and always within an hour.
           </p>
           <p className="text-sm text-muted-foreground">
-            Anyone who has the room ID can read its messages, and they are not end-to-end encrypted.
-            They are deleted when the room closes. Our Privacy Policy has the details.
+            Anyone can join a public room from the home page and read its messages. A private room
+            needs its PIN. Messages are not end-to-end encrypted. They are deleted when the room
+            closes. Our Privacy Policy has the details.
           </p>
         </div>
 

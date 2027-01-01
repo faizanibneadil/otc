@@ -4,6 +4,7 @@ import { randomName } from '@/rooms/names.server'
 import { isWithinLimit, networkOf } from '@/rooms/network.server'
 import {
   type ChatMessage,
+  isPin,
   LEFT_CODE,
   MAX_ROOM_MESSAGES,
   parseClientEvent,
@@ -41,7 +42,8 @@ const ROOM_PIN_LIMIT = 1000
 type StoredMessage = Omit<ChatMessage, 'voice'>
 type Participant = { senderId: string; name: string; network?: string }
 type Send = { senderId: string; network?: string; sentAt: number }
-type WrongPins = { count: number; lastAt: number }
+/** `pins` has what a visitor typed. */
+type WrongPins = { count: number; lastAt: number; pins?: string[] }
 
 /**
  * One chat room. It exists from `create()` until `end()`, which deletes everything: when the last
@@ -111,6 +113,8 @@ export class ChatRoom extends Server {
     if (this.ctx.storage.kv.delete('emptyUntil')) this.setListed(true)
     const name = this.nameOf(senderId)
     connection.setState({ senderId, name, network: networkOf(request) })
+    // Before the welcome, whose history can take long to arrive: tells the browser that the join worked
+    this.announcePeopleCount()
     send(connection, {
       type: 'welcome',
       senderId,
@@ -121,7 +125,6 @@ export class ChatRoom extends Server {
       expiresAt: this.expiresAt,
       now: Date.now(),
     })
-    this.announcePeopleCount()
   }
 
   async onMessage(connection: Connection<Participant>, data: WSMessage) {
@@ -229,12 +232,21 @@ export class ChatRoom extends Server {
 
     const typedPin = searchParams.get('pin')
     if (typedPin === pin) return undefined
-    if (!typedPin) return refusedResponse(PIN_NEEDED_CODE)
+    // No PIN, or not a possible one. And a browser that missed the answer sends the same PIN again,
+    // which tells a guesser nothing new, so it counts once
+    const wrongPins = this.wrongPinsFrom(visitor).pins ?? []
+    if (!isPin(typedPin) || wrongPins.includes(typedPin)) return refusedResponse(PIN_NEEDED_CODE)
 
     const { kv } = this.ctx.storage
     kv.put('wrongPins', (kv.get<number>('wrongPins') ?? 0) + 1)
     for (const from of [visitor, network]) {
-      kv.put(`wrongPins:${from}`, { count: this.wrongPinsFrom(from).count + 1, lastAt: Date.now() })
+      const { count, pins = [] } = this.wrongPinsFrom(from)
+      kv.put(`wrongPins:${from}`, {
+        count: count + 1,
+        lastAt: Date.now(),
+        // Not next to an IP address, which needs only the count
+        pins: from === visitor ? [...pins, typedPin] : undefined,
+      })
     }
     return this.pinBlock(visitor, network) ?? refusedResponse(PIN_NEEDED_CODE)
   }
@@ -256,7 +268,7 @@ export class ChatRoom extends Server {
   }
 
   /** Starts over once the last wrong PIN is `PIN_WAIT` ago. Stored, because a quiet room loses its memory. */
-  private wrongPinsFrom(from: string | undefined) {
+  private wrongPinsFrom(from: string | undefined): WrongPins {
     const stored = this.ctx.storage.kv.get<WrongPins>(`wrongPins:${from}`)
     return stored && stored.lastAt + PIN_WAIT > Date.now() ? stored : { count: 0, lastAt: 0 }
   }

@@ -117,7 +117,7 @@ test('after four wrong PINs the screen counts down until the next try', async ({
   await visitor.goto(page.url())
   for (let n = 1; n <= 4; n++) {
     await expect(pinInput(visitor)).toHaveValue('')
-    await pinInput(visitor).pressSequentially('000000')
+    await pinInput(visitor).pressSequentially(`00000${n}`)
     await expect(visitor.getByRole('alert')).toContainText(n < 4 ? 'not right' : 'Too many')
   }
   await expect(visitor.getByText(/^(10:00|9:5\d)$/)).toBeVisible()
@@ -185,17 +185,20 @@ for (const width of [320, 1280]) {
   })
 }
 
-test('no list shows while no room is open', async ({ page }) => {
+test('without open rooms the heading and the Refresh button stay', async ({ page }) => {
   let sendList = (_rooms: object[]) => {}
   await page.routeWebSocket('**/api/rooms', (socket) => {
     sendList = (rooms) => socket.send(JSON.stringify(rooms))
     sendList([{ roomId: 'last-one', isPrivate: false }])
   })
   await page.goto('/')
-  const rooms = page.getByRole('region', { name: 'Open rooms' })
-  await expect(rooms).toBeVisible()
+  await expect(entry(page, 'last one')).toBeVisible()
   sendList([])
-  await expect(rooms).toHaveCount(0)
+  await expect(entry(page, 'last one')).toHaveCount(0)
+  const section = page.getByRole('region', { name: 'Open rooms' })
+  await expect(section.getByRole('heading', { name: 'Open rooms' })).toBeInViewport({ ratio: 1 })
+  await expect(section.getByRole('button', { name: 'Refresh' })).toBeInViewport({ ratio: 1 })
+  await expect(section.getByRole('status')).toHaveText('No open rooms right now.')
 })
 
 test('coming back to the home page asks for the list again, even if the old connection is dead', async ({
@@ -213,12 +216,12 @@ test('coming back to the home page asks for the list again, even if the old conn
   await expect(entry(page, 'new one')).toBeVisible()
 })
 
-test('the list appears and stays current where WebSockets are blocked', async ({
+test('where WebSockets are blocked the list loads once, and then with Refresh', async ({
   page,
   context,
 }) => {
-  let polls = 0
-  page.on('request', (request) => void (request.url().endsWith('/api/rooms') && polls++))
+  let requests = 0
+  page.on('request', (request) => void (request.url().endsWith('/api/rooms') && requests++))
   await page.routeWebSocket('**/api/rooms', (socket) => socket.close())
   const name = uniqueName('Blocked')
   const inside = await context.newPage()
@@ -226,13 +229,109 @@ test('the list appears and stays current where WebSockets are blocked', async ({
   await expect(inside.getByText('1 person')).toBeVisible()
   await page.clock.install()
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.clock.runFor(4000)
+  await page.clock.runFor(2000)
   await expect(entry(page, name).getByLabel('Private')).toBeVisible()
+  // Nothing asks by itself after that: each request counts towards the hosting plan's daily limit
+  await page.clock.runFor(120_000)
+  expect(requests).toBe(1)
+
+  const refresh = page.getByRole('button', { name: 'Refresh' })
+  await page.route('/api/rooms', (route) => route.abort())
+  await refresh.click()
+  await page.clock.runFor(1000)
+  await expect(page.getByText('Could not refresh. Try again.')).toBeVisible()
+  await expect(entry(page, name)).toBeVisible()
 
   await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))
-  await page.clock.runFor(21_000)
-  await expect(page.getByRole('region', { name: 'Open rooms' })).toHaveCount(0)
-  // Each one counts towards the daily requests of the hosting plan
-  await page.clock.runFor(60_000)
-  expect(polls).toBeLessThanOrEqual(5)
+  await refresh.click()
+  await page.clock.runFor(1000)
+  await expect(page.getByText('No open rooms right now.')).toBeVisible()
+  await expect(entry(page, name)).toHaveCount(0)
+  await expect(refresh).toBeFocused()
+})
+
+test('Refresh gives up on a request that gets no answer, and works again', async ({ page }) => {
+  await page.routeWebSocket('**/api/rooms', (socket) => socket.close())
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.route('/api/rooms', () => {})
+  const refresh = page.getByRole('button', { name: 'Refresh' })
+  await refresh.click()
+  await expect(refresh).toBeDisabled()
+  await expect(page.getByText('Could not refresh. Try again.')).toBeVisible({ timeout: 15_000 })
+
+  await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))
+  await refresh.click()
+  await expect(page.getByText('No open rooms right now.')).toBeVisible()
+})
+
+test('a list connection without an answer is given up, so that it cannot hold back a room in another tab', async ({
+  page,
+}) => {
+  let attempts = 0
+  let closed = 0
+  await page.routeWebSocket('**/api/rooms', (socket) => {
+    attempts++
+    socket.onClose(() => void closed++)
+  })
+  await page.clock.install()
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.clock.runFor(1000)
+  await expect.poll(() => attempts).toBe(1)
+  await page.clock.runFor(5000)
+  await expect.poll(() => [attempts, closed]).toEqual([2, 1])
+})
+
+test('a home page in the background makes no requests, and catches up on return', async ({
+  page,
+}) => {
+  let blocked = false
+  const open = new Set<unknown>()
+  let requests = 0
+  await page.routeWebSocket('**/api/rooms', (socket) => {
+    requests++
+    if (blocked) return void socket.close()
+    open.add(socket)
+    socket.onClose(() => void open.delete(socket))
+    socket.send(JSON.stringify([{ roomId: 'first-one', isPrivate: false }]))
+  })
+  await page.route('/api/rooms', (route) => {
+    requests++
+    return route.fulfill({ json: [{ roomId: 'second-one', isPrivate: false }] })
+  })
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  const expectSilence = async () => {
+    await expect.poll(() => open.size).toBe(0)
+    const before = requests
+    await page.clock.runFor(60_000)
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await page.clock.runFor(60_000)
+    expect(requests).toBe(before)
+  }
+  await page.clock.install()
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.clock.runFor(1000)
+  await expect(entry(page, 'first one')).toBeVisible()
+  expect(open.size).toBe(1)
+
+  await setHidden(true)
+  await expectSilence()
+  await setHidden(false)
+  await expect.poll(() => open.size).toBe(1)
+
+  // The same where WebSockets are blocked
+  await setHidden(true)
+  blocked = true
+  await setHidden(false)
+  await page.clock.runFor(1000)
+  await expect(entry(page, 'second one')).toBeVisible()
+  await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))
+  await setHidden(true)
+  await expectSilence()
+  await setHidden(false)
+  await page.clock.runFor(1000)
+  await expect(page.getByText('No open rooms right now.')).toBeVisible()
 })

@@ -11,6 +11,14 @@ import {
 import { useMessageSound } from '@/rooms/useMessageSound'
 
 const MAX_RETRY_DELAY = 10_000
+/**
+ * Some joins never get an answer, and a browser waits minutes before it gives up, while a new attempt
+ * often works at once. Doubles after each one, so that a slow connection still gets in.
+ */
+const JOIN_TIMEOUT = 5000
+const MAX_JOIN_TIMEOUT = 30_000
+/** From the room's first sign of life until its whole history is in: up to 2 MB, on a slow connection. */
+const HISTORY_TIMEOUT = 120_000
 /** A phone that changes networks can keep a dead socket that never reports its close. */
 const ECHO_TIMEOUT = 10_000
 /** A voice message can take much longer to upload on a slow connection. */
@@ -68,6 +76,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
     const typedPin = typedPinRef.current
     if (typedPin) url.searchParams.set('pin', typedPin)
     let failures = 0
+    let joinTimeout = JOIN_TIMEOUT
     /** Undefined until the first join: the history someone finds on arrival is not news. */
     let lastMessageId: number | undefined
     let joined = false
@@ -89,6 +98,11 @@ export function useChatRoom(roomId: string, createdPin?: string) {
       let unconfirmed: string[] = []
       let uploading: Voice | undefined
       let echoTimer: ReturnType<typeof setTimeout>
+      const giveUp = () => {
+        joinTimeout = Math.min(joinTimeout * 2, MAX_JOIN_TIMEOUT)
+        reconnect()
+      }
+      let joinTimer = setTimeout(giveUp, joinTimeout)
 
       const confirm = (text: string) => {
         const index = unconfirmed.indexOf(text)
@@ -110,6 +124,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
       }
 
       disconnect = (code) => {
+        clearTimeout(joinTimer)
         clearTimeout(echoTimer)
         socket.onmessage = socket.onclose = null
         socket.close(code)
@@ -156,6 +171,8 @@ export function useChatRoom(roomId: string, createdPin?: string) {
         const event = JSON.parse(data) as ServerEvent
         switch (event.type) {
           case 'welcome':
+            clearTimeout(joinTimer)
+            joinTimeout = JOIN_TIMEOUT
             failures = 0
             joined = true
             url.searchParams.set('createdAt', `${event.createdAt}`)
@@ -188,6 +205,10 @@ export function useChatRoom(roomId: string, createdPin?: string) {
             setClosesAt(event.expiresAt + clockOffset)
             break
           case 'people':
+            if (!ownId) {
+              clearTimeout(joinTimer)
+              joinTimer = setTimeout(giveUp, HISTORY_TIMEOUT)
+            }
             setPeopleCount(event.count)
             break
           case 'full':

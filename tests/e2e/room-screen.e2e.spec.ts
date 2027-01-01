@@ -373,8 +373,11 @@ test('running out of time while offline does not show the room as closed', async
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeHidden()
 
   offline = false
-  await page.clock.runFor('00:10')
-  await expect(sendButton(page)).toBeEnabled()
+  // In steps, or the time limit for joining passes before the room's real answer arrives
+  await expect(async () => {
+    await page.clock.runFor(1000)
+    await expect(sendButton(page)).toBeEnabled({ timeout: 500 })
+  }).toPass()
   await expect(notice(page)).toHaveText(`You are ${name}`)
   await expect(chat(page)).toHaveText('Youbefore')
 })
@@ -513,4 +516,46 @@ test('joining has a screen of its own, which says what to do when it takes long'
   await page.clock.runFor(10_000)
   await expect(input(page)).toBeFocused()
   await expect(page.getByText('You are')).toBeVisible()
+})
+
+test('a join that gets no answer is tried again, with more time for each one', async ({ page }) => {
+  const { roomId } = await (await page.request.post('/api/rooms')).json()
+  let attempts = 0
+  await page.routeWebSocket(`**/api/rooms/${roomId}**`, (socket) => {
+    if (++attempts === 3) socket.connectToServer()
+  })
+  await page.clock.install()
+  await page.goto(`/room/${roomId}`, { waitUntil: 'networkidle' })
+  await page.clock.runFor(7000)
+  await expect.poll(() => attempts).toBe(2)
+  await page.clock.runFor(7000)
+  expect(attempts).toBe(2)
+  await page.clock.runFor(5000)
+  await expect(sendButton(page)).toBeEnabled()
+
+  // Once inside, no answer is expected any more
+  await page.clock.runFor(60_000)
+  await expect(sendButton(page)).toBeEnabled()
+  expect(attempts).toBe(3)
+})
+
+test('a long history that arrives slowly is waited for', async ({ page }) => {
+  const { roomId } = await (await page.request.post('/api/rooms')).json()
+  let attempts = 0
+  let sendHistory: (() => void) | undefined
+  await page.routeWebSocket(`**/api/rooms/${roomId}**`, (socket) => {
+    attempts++
+    socket.connectToServer().onMessage((data) => {
+      if (JSON.parse(String(data)).type === 'welcome') sendHistory = () => socket.send(data)
+      else socket.send(data)
+    })
+  })
+  await page.clock.install()
+  await page.goto(`/room/${roomId}`, { waitUntil: 'networkidle' })
+  await page.clock.runFor(100)
+  await expect.poll(() => sendHistory).toBeDefined()
+  await page.clock.runFor(60_000)
+  sendHistory?.()
+  await expect(sendButton(page)).toBeEnabled()
+  expect(attempts).toBe(1)
 })

@@ -46,7 +46,8 @@ function HowItWorksPage() {
         <p>
           A room closes as soon as the last person leaves it. It also closes after five minutes
           without a message. Every message starts those five minutes again, but no room stays open
-          for longer than one hour after it was created. If you need more time, create a new room.
+          for longer than one hour after it was created. A room can have up to 500 messages, and
+          closes when someone writes one more. If you need more, create a new room.
         </p>
         <p>
           Pressing the logo or the back button counts as leaving. If the last person closes the tab,

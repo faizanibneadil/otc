@@ -6,6 +6,7 @@ import {
   LEFT_CODE,
   MAX_KEY_LENGTH,
   MAX_MESSAGE_LENGTH,
+  MAX_ROOM_MESSAGES,
   MAX_VOICE_LENGTH,
   type OpenRoom,
   parseRoomId,
@@ -73,6 +74,7 @@ async function connect(
         .map(({ message }) => message.text),
     lastMessage: () => all('message').at(-1)!,
     refused: () => all('rate-limited'),
+    toldFull: () => all('full').length > 0,
     people: () => all('people').at(-1)?.count,
     closeCode: () => closeCode,
     sayVoice: (audio: string, seconds: unknown = 3) =>
@@ -550,25 +552,6 @@ describe('history', () => {
     expect(welcome.messages).toMatchObject([{ text: 'mine', senderId: welcome.senderId }])
   })
 
-  test('only the latest 500 messages are sent', async () => {
-    const roomId = await createRoom()
-    await runInDurableObject(stubOf(roomId), (_, { storage }) => {
-      for (let n = 1; n <= 501; n++) {
-        storage.sql.exec(
-          'INSERT INTO messages (senderId, senderName, text, sentAt) VALUES (?, ?, ?, ?)',
-          'a',
-          'Sleepy Panda',
-          `${n}`,
-          START,
-        )
-      }
-    })
-    const { messages } = (await join(roomId)).welcome
-    expect(messages.map(({ id }: ChatMessage) => id)).toEqual(
-      Array.from({ length: 500 }, (_, index) => index + 2),
-    )
-  })
-
   test('the room and its open sockets survive hibernation', async () => {
     const roomId = await createRoom()
     const [ali, sara] = [await join(roomId), await join(roomId)]
@@ -699,6 +682,36 @@ describe('deletion', () => {
     setMinute(60)
     await fireAlarm(roomId)
     await expectDeleted(roomId, [ali])
+  })
+
+  test('a room takes 500 messages, and one more ends it for everyone', async () => {
+    const roomId = await createRoom()
+    await runInDurableObject(stubOf(roomId), (_, { storage }) => {
+      for (let n = 1; n < MAX_ROOM_MESSAGES; n++) {
+        storage.sql.exec(
+          'INSERT INTO messages (senderId, senderName, text, sentAt) VALUES (?, ?, ?, ?)',
+          'a',
+          'Sleepy Panda',
+          `${n}`,
+          START,
+        )
+      }
+    })
+    const [ali, sara] = [await join(roomId), await join(roomId)]
+    ali.sayVoice('data:audio/webm;base64,AAAA')
+    await vi.waitFor(() => expect(sara.texts()).toEqual(['']))
+    const late = await join(roomId)
+    expect(late.welcome.messages.map(({ id }: ChatMessage) => id)).toEqual(
+      Array.from({ length: MAX_ROOM_MESSAGES }, (_, index) => index + 1),
+    )
+
+    // Several at once: only the first finds the room open
+    for (const person of [ali, sara, late]) person.say('too much')
+    await expectDeleted(roomId, [ali, sara, late])
+    for (const person of [ali, sara, late]) {
+      expect(person.toldFull()).toBe(true)
+      expect(person.texts()).not.toContain('too much')
+    }
   })
 
   test('a room that restarts after ending leaves nothing behind', async () => {

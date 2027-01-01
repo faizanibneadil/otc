@@ -37,7 +37,7 @@ function GroupChatWithoutAppPage() {
             home page.
           </li>
         </ol>
-        <p>People who join late see what was said before, up to the last 500 messages.</p>
+        <p>People who join late see what was said before.</p>
       </LegalSection>
       <LegalSection title="Good reasons for a group that ends">
         <ul>
@@ -56,9 +56,9 @@ function GroupChatWithoutAppPage() {
       <LegalSection title="What to know before you invite everyone">
         <ul>
           <li>
-            The room closes when everyone has left, after five minutes without a message, and always
-            one hour after it was created. <Link to="/how-it-works">How it works</Link> explains the
-            timer.
+            The room closes when everyone has left, after five minutes without a message, after 500
+            messages, and always one hour after it was created.{' '}
+            <Link to="/how-it-works">How it works</Link> explains the timer.
           </li>
           <li>
             There are no push notifications. A new message plays a sound, but only while the room is

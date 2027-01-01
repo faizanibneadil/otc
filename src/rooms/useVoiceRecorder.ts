@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { MAX_VOICE_SECONDS, type Voice } from '@/rooms/protocol'
 
-/** AAC first, because every browser can play it. Firefox can only record Opus. */
-const FORMATS = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus']
-/** Enough for speech, and small enough for a slow connection. */
-const BITS_PER_SECOND = 32_000
+/**
+ * Opus comes with the browser and is small. Chrome also offers AAC, but that depends on the computer:
+ * Windows refuses AAC below 96 kbit/s, and then the recording is empty.
+ */
+const OPUS = { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 32_000 }
+/** For Safari, and for every browser on an iPhone. Older versions cannot record Opus. */
+const AAC = { mimeType: 'audio/mp4;codecs=mp4a.40.2', audioBitsPerSecond: 96_000 }
 /** A shorter press is a tap: recording then goes on without holding. */
 const TAP_MS = 400
 
@@ -20,7 +23,8 @@ export function useVoiceRecorder(
 ) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [seconds, setSeconds] = useState(0)
-  const [failed, setFailed] = useState(false)
+  /** What went wrong with the last recording. */
+  const [failed, setFailed] = useState<'microphone' | 'recording'>()
   const takeRef = useRef<Take>(undefined)
 
   useEffect(() => () => stop('discard'), [active])
@@ -32,7 +36,7 @@ export function useVoiceRecorder(
     takeRef.current = take
     setPhase(how)
     setSeconds(0)
-    setFailed(false)
+    setFailed(undefined)
 
     let stream: MediaStream | undefined
     const turnOffMicrophone = () => stream?.getTracks().forEach((track) => track.stop())
@@ -46,15 +50,12 @@ export function useVoiceRecorder(
       turnOffMicrophone()
       if (takeRef.current !== take) return
       reset()
-      setFailed(true)
+      setFailed(stream ? 'recording' : 'microphone')
     }
   }
 
   function record(stream: MediaStream, take: Take) {
-    const recorder = new MediaRecorder(stream, {
-      mimeType: FORMATS.find((format) => MediaRecorder.isTypeSupported(format)),
-      audioBitsPerSecond: BITS_PER_SECOND,
-    })
+    const recorder = new MediaRecorder(stream, navigator.vendor.startsWith('Apple') ? AAC : OPUS)
     const chunks: Blob[] = []
     const elapsed = () => Math.min((Date.now() - take.startedAt) / 1000, MAX_VOICE_SECONDS)
     const timer = setInterval(() => {
@@ -70,7 +71,7 @@ export function useVoiceRecorder(
 
       // Without the codecs, which the room does not accept
       const recording = new Blob(chunks, { type: recorder.mimeType.split(';')[0] })
-      if (!recording.size) return setFailed(true)
+      if (!recording.size) return setFailed('recording')
       const length = Math.max(1, elapsed())
       const reader = new FileReader()
       reader.onload = () =>

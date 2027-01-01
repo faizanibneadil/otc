@@ -108,7 +108,10 @@ export function Room({ roomId }: { roomId: string }) {
   else if (unsentVoice) notice = 'Your voice message is not sent yet.'
   else if (tooLong) notice = `Messages can have up to ${MAX_MESSAGE_LENGTH} characters.`
   else if (recorder.failed && !draft) {
-    notice = 'Cannot use the microphone. Allow it in your browser and try again.'
+    notice =
+      recorder.failed === 'microphone'
+        ? 'Cannot use the microphone. Allow it in your browser and try again.'
+        : 'The recording did not work. Try again.'
   } else {
     notice = (
       <>

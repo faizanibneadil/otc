@@ -156,3 +156,24 @@ test('says so when the microphone is not allowed', async ({ page }) => {
   await mic(page).click()
   await expect(notice(page)).toContainText('Cannot use the microphone.')
 })
+
+// Chrome on Windows says that it can record AAC, and then records nothing at a low bitrate
+test('records Opus even if the browser also offers AAC', async ({ page }) => {
+  await page.addInitScript(() => void (MediaRecorder.isTypeSupported = () => true))
+  await openRoom(page)
+  await mic(page).click()
+  await page.waitForTimeout(600)
+  await sendButton(page).click()
+  await expect(playButton(page)).toBeVisible()
+})
+
+test('an empty recording is not blamed on the microphone', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(MediaRecorder.prototype, 'ondataavailable', { set() {} })
+  })
+  await openRoom(page)
+  await mic(page).click()
+  await page.waitForTimeout(600)
+  await sendButton(page).click()
+  await expect(notice(page)).toHaveText('The recording did not work. Try again.')
+})

@@ -407,6 +407,26 @@ test('a full room switches to a screen that explains the limit and offers a new 
   await expect(page).toHaveURL('/create')
 })
 
+test('a blocked network sees how long to wait, and then joins by itself', async ({ page }) => {
+  let joins = 0
+  await page.routeWebSocket('**/api/rooms/*', (socket) => {
+    if (++joins === 1) void socket.close({ code: 4403, reason: '540000' })
+    else socket.connectToServer()
+  })
+  const { roomId } = await (await page.request.post('/api/rooms')).json()
+  await page.clock.install()
+  await page.goto(`/room/${roomId}`)
+  await expect(page.getByRole('heading', { name: 'Your network is blocked' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText(/8:5\d|9:00/)
+  // A reconnect would come after 1 second
+  await page.clock.runFor(5000)
+  expect(joins).toBe(1)
+  await page.clock.fastForward('09:00')
+  // The room itself closes after 5 minutes, but on the server's clock no time has passed
+  await expect(sendButton(page)).toBeEnabled()
+  expect(joins).toBe(2)
+})
+
 test('a room that ends during the chat closes the screen and is not joined again', async ({
   page,
 }) => {

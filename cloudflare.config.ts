@@ -30,6 +30,7 @@ export default defineConfig({
     },
     exports: {
       ChatRoom: exports.durableObject({ storage: 'sqlite' }),
+      FloodGuard: exports.durableObject({ storage: 'sqlite' }),
       Lobby: exports.durableObject({ storage: 'sqlite' }),
     },
   },

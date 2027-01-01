@@ -18,6 +18,11 @@ export function getRoom(roomId: string) {
   return exports.ChatRoom.getByName(roomId)
 }
 
+/** Counts how often an internet connection flooded a room. */
+export function getFloodGuard(network: string) {
+  return exports.FloodGuard.getByName(network)
+}
+
 /** The one list of open rooms. */
 export function getLobby() {
   return exports.Lobby.getByName('lobby')

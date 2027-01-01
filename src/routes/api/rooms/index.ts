@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { env } from 'cloudflare:workers'
-import { isWithinLimit, networkOf } from '@/rooms/network.server'
+import { answerSocket, isWithinLimit, networkOf } from '@/rooms/network.server'
 import { isPin, parseRoomId } from '@/rooms/protocol'
 import { createRoom, getLobby } from '@/rooms/rooms.server'
 
@@ -14,7 +14,7 @@ export const Route = createFileRoute('/api/rooms/')({
             headers: { 'Cache-Control': 'no-store' },
           })
         }
-        return getLobby().fetch(request)
+        return answerSocket(await getLobby().fetch(request))
       },
       POST: async ({ request }) => {
         if (!(await isWithinLimit(env.ROOM_CREATION_LIMIT, networkOf(request)))) {

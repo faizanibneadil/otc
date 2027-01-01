@@ -2,7 +2,9 @@ import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'c
 import { env, exports } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import {
+  BLOCKED_CODE,
   type ChatMessage,
+  FLOOD_CODE,
   LEFT_CODE,
   MAX_KEY_LENGTH,
   MAX_MESSAGE_LENGTH,
@@ -482,14 +484,18 @@ describe('voice messages', () => {
     ali.sayVoice('data:text/html;base64,AAAA')
     ali.sayVoice('data:audio/mp4;base64,')
     ali.sayVoice('data:audio/mp4;base64,AAAAA')
+    await say(ali, 'still here')
+
+    // Or the next ones would go over the limit
+    vi.setSystemTime(START + 10_000)
     ali.sayVoice('data:audio/mp4;base64,AA A')
     ali.sayVoice('data:audio/mp4;base64,' + 'AAAA'.repeat(MAX_VOICE_LENGTH / 4))
     ali.sayVoice(audio, 0)
     ali.sayVoice(audio, 61)
     ali.sayVoice(audio, '3')
     ali.socket.send(JSON.stringify({ type: 'voice', voice: null }))
-    await say(ali, 'still here')
-    expect(ali.texts()).toEqual(['still here'])
+    await say(ali, 'and here')
+    expect(ali.texts()).toEqual(['still here', 'and here'])
   })
 
   test('count as five messages towards the limit', async () => {
@@ -984,6 +990,106 @@ describe('message limit per IP address', () => {
     expect(welcome.messages.map(({ text }) => text)).toEqual(
       Array.from({ length: 10 }, (_, index) => `spam ${index + 1}`),
     )
+  })
+})
+
+describe('floods of invalid messages', () => {
+  beforeEach(() => freshPeriod(10))
+
+  const guardOf = (ip: string) => exports.FloodGuard.getByName(ip)
+
+  /** Joins, sends 30 invalid messages at once and waits for the disconnect. Uses little of the IP's own limit. */
+  async function floodInvalid(roomId: string, ip: string) {
+    const bot = await join(roomId, undefined, ip)
+    for (let n = 1; n <= 30; n++) bot.socket.send('junk')
+    await vi.waitFor(() => expect(bot.closeCode()).toBe(FLOOD_CODE))
+  }
+
+  test('disconnect the sender, and only the sender', async () => {
+    const roomId = await createRoom()
+    const sara = await join(roomId)
+    await floodInvalid(roomId, '198.51.100.20')
+    await say(sara, 'hello')
+    expect(sara.texts()).toEqual(['hello'])
+  })
+
+  test('count together with valid messages', async () => {
+    const ali = await join(await createRoom())
+    await flood(ali, 9)
+    ali.socket.send('junk')
+    await flood(ali, 1)
+    expect(ali.refused()).toHaveLength(1)
+    expect(ali.closeCode()).toBeUndefined()
+    ali.socket.send('junk')
+    await vi.waitFor(() => expect(ali.closeCode()).toBe(FLOOD_CODE))
+  })
+
+  test('three times block the address in every room for 10 minutes', async () => {
+    const ip = '198.51.100.21'
+    const [first, second] = [await createRoom(), await createRoom()]
+    const neighbour = await join(second, undefined, ip)
+    await floodInvalid(first, ip)
+    await floodInvalid(second, ip)
+    // One disconnect is one strike, however many messages were on their way
+    await join(first, undefined, ip)
+    await floodInvalid(first, ip)
+    await vi.waitFor(async () => expect(await guardOf(ip).blockedFor()).toBe(10 * MINUTE))
+
+    setMinute(1)
+    const blocked = await connect(second, undefined, ip)
+    await vi.waitFor(() => expect(blocked.closeCode()).toBe(BLOCKED_CODE))
+    expect(blocked.closeReason()).toBe(`${9 * MINUTE}`)
+    expect(blocked.welcomes()).toEqual([])
+    // Others can join, and people who were in a room already stay there
+    await join(second, undefined, '198.51.100.22')
+    await say(neighbour, 'still here')
+
+    setMinute(10)
+    await join(await createRoom(), undefined, ip)
+    await runDurableObjectAlarm(guardOf(ip))
+    await runInDurableObject(guardOf(ip), (_, { storage }) => {
+      expect([...storage.kv.list()]).toEqual([])
+    })
+  })
+
+  test('never include valid messages that are sent too fast', async () => {
+    const ip = '198.51.100.23'
+    const ali = await join(await createRoom(), undefined, ip)
+    await flood(ali, 45)
+    expect(ali.refused()).toHaveLength(35)
+    expect(ali.closeCode()).toBeUndefined()
+    await runInDurableObject(guardOf(ip), (_, { storage }) => {
+      expect([...storage.kv.list()]).toEqual([])
+    })
+  })
+
+  test('from a script that ignores the close restart the room, and nothing is lost', async () => {
+    const roomId = await createRoom()
+    const sara = await join(roomId, 'sara')
+    await say(sara, 'hello')
+    const bot = await join(roomId, undefined, '198.51.100.24')
+    for (let n = 1; n <= 1100; n++) bot.socket.send('junk')
+    await vi.waitFor(() => expect(sara.closeCode()).toBe(1006))
+
+    const { welcome } = await join(roomId, 'sara')
+    expect(welcome.name).toBe(sara.welcome.name)
+    expect(welcome.messages.map(({ text }) => text)).toEqual(['hello'])
+    await vi.waitFor(async () => {
+      const list = await (await exports.default.fetch(url(''))).json<OpenRoom[]>()
+      expect(list).toContainEqual({ roomId, isPrivate: false })
+    })
+  })
+
+  test('on the list of open rooms disconnect at the first one', async () => {
+    const response = await exports.default.fetch(url(''), { headers: { Upgrade: 'websocket' } })
+    const socket = response.webSocket!
+    const closed = new Promise<number>((resolve) =>
+      socket.addEventListener('close', ({ code }) => resolve(code)),
+    )
+    socket.accept()
+    sockets.push(socket)
+    socket.send('junk')
+    expect(await closed).toBe(FLOOD_CODE)
   })
 })
 

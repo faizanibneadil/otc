@@ -33,6 +33,15 @@ export const LEFT_CODE = 4000
 export const PIN_NEEDED_CODE = 4401
 export const TOO_MANY_PINS_CODE = 4429
 
+/** WebSocket close code: this connection sent too many invalid messages. */
+export const FLOOD_CODE = 4008
+
+/**
+ * WebSocket close code: this internet connection was closed with `FLOOD_CODE` too often and cannot
+ * join any room for now. The close reason is the milliseconds to wait.
+ */
+export const BLOCKED_CODE = 4403
+
 export const MAX_ROOM_NAME_LENGTH = 30
 
 export const PIN_LENGTH = 6

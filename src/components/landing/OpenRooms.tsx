@@ -63,13 +63,11 @@ function useOpenRooms() {
       }
     }
 
-    /** After sleeping in the background or a network change, a dead socket can look open for minutes. */
+    /** No requests in the background. On return the list is asked for again, as after a network change. */
     function refresh() {
-      if (document.hidden) {
-        if (!live) disconnect()
-        return
-      }
+      if (document.hidden) return disconnect()
       connect()
+      polledAt = 0
       void poll()
     }
 

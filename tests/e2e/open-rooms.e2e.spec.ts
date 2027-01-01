@@ -229,17 +229,57 @@ test('a list connection without an answer is given up, so that it cannot hold ba
   await expect.poll(() => attempts).toBe(1)
   await page.clock.runFor(5000)
   await expect.poll(() => [attempts, closed]).toEqual([2, 1])
+})
 
-  // In the background it does not wait at all
+test('a home page in the background makes no requests, and catches up on return', async ({
+  page,
+}) => {
+  let blocked = false
+  const open = new Set<unknown>()
+  let requests = 0
+  await page.routeWebSocket('**/api/rooms', (socket) => {
+    requests++
+    if (blocked) return void socket.close()
+    open.add(socket)
+    socket.onClose(() => void open.delete(socket))
+    socket.send(JSON.stringify([{ roomId: 'first-one', isPrivate: false }]))
+  })
+  await page.route('/api/rooms', (route) => {
+    requests++
+    return route.fulfill({ json: [{ roomId: 'second-one', isPrivate: false }] })
+  })
   const setHidden = (hidden: boolean) =>
     page.evaluate((hidden) => {
       Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
       document.dispatchEvent(new Event('visibilitychange'))
     }, hidden)
+  const expectSilence = async () => {
+    await expect.poll(() => open.size).toBe(0)
+    const before = requests
+    await page.clock.runFor(60_000)
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await page.clock.runFor(60_000)
+    expect(requests).toBe(before)
+  }
+  await page.clock.install()
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.clock.runFor(1000)
+  await expect(entry(page, 'first one')).toBeVisible()
+  expect(open.size).toBe(1)
+
   await setHidden(true)
-  await expect.poll(() => closed).toBe(2)
-  await page.clock.runFor(30_000)
-  expect(attempts).toBe(2)
+  await expectSilence()
   await setHidden(false)
-  await expect.poll(() => attempts).toBe(3)
+  await expect.poll(() => open.size).toBe(1)
+
+  // The same where WebSockets are blocked, even if the last request was seconds ago
+  await setHidden(true)
+  blocked = true
+  await setHidden(false)
+  await expect(entry(page, 'second one')).toBeVisible()
+  await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))
+  await setHidden(true)
+  await expectSilence()
+  await setHidden(false)
+  await expect(page.getByRole('region', { name: 'Open rooms' })).toHaveCount(0)
 })

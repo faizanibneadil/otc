@@ -79,7 +79,7 @@ export function InstallBubble({ className }: { className?: string }) {
           ref={stepsRef}
           aria-labelledby="install-title"
           {...{ closedby: 'any' }}
-          className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-[2rem] bg-card p-6 text-card-foreground shadow-xl backdrop:bg-black/50"
+          className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-4xl bg-card p-6 text-card-foreground shadow-xl backdrop:bg-black/50"
         >
           <h1
             ref={titleRef}

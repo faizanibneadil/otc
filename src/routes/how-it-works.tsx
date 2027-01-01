@@ -50,8 +50,8 @@ function HowItWorksPage() {
       <LegalSection title="What happens to the messages?">
         <p>
           They are deleted when the room closes, and the ID stops working, so nobody can open the
-          room again. Our hosting provider, Cloudflare, may keep recovery copies for up to 30 days.
-          The <Link to="/privacy">Privacy Policy</Link> has the details.
+          room again. Our hosting provider may keep recovery copies for up to 30 days. The{' '}
+          <Link to="/privacy">Privacy Policy</Link> has the details.
         </p>
       </LegalSection>
 

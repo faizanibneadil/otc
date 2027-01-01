@@ -20,7 +20,7 @@ function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="30 December 2026"
+      updated="1 January 2027"
       intro="OTC has no accounts and does not ask for your name. This page says what it does handle, why, and for how long."
     >
       <LegalSection title="Who is responsible">
@@ -47,9 +47,9 @@ function PrivacyPage() {
         <p>
           A room closes five minutes after its last message, or five minutes after it was created if
           nobody writes. It always closes one hour after it was created. The room then deletes its
-          messages and names, and its ID stops working. Our hosting provider, Cloudflare, keeps a
-          recovery history of the storage for up to 30 days, so deleted messages and names may
-          remain recoverable for that time.
+          messages and names, and its ID stops working. Our hosting provider keeps a recovery
+          history of the storage for up to 30 days, so deleted messages and names may remain
+          recoverable for that time.
         </p>
       </LegalSection>
 
@@ -89,12 +89,8 @@ function PrivacyPage() {
           no messages and nothing about you, and is removed when you clear the site&rsquo;s data.
         </p>
         <p>
-          OTC itself sets no cookies and uses no analytics. Cloudflare may set a cookie that is
-          strictly necessary for security, for example to tell people from bots. See{' '}
-          <a href="https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/">
-            Cloudflare&rsquo;s list of cookies
-          </a>
-          .
+          OTC itself sets no cookies and uses no analytics. Our hosting provider may set a cookie
+          that is strictly necessary for security, for example to tell people from bots.
         </p>
       </LegalSection>
 
@@ -140,10 +136,10 @@ function PrivacyPage() {
 
       <LegalSection title="Who receives data">
         <p>
-          OTC runs on <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which
-          processes the data on this page to host and protect the service. Cloudflare works
-          worldwide, so your data may be processed outside your country. We do not sell your data.
-          We may give data to authorities when the law requires it.
+          OTC runs on the servers of a hosting provider, which processes the data on this page to
+          host and protect the service. It works worldwide, so your data may be processed outside
+          your country. We do not sell your data. We may give data to authorities when the law
+          requires it.
         </p>
       </LegalSection>
 

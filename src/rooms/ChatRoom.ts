@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:workers'
 import { type Connection, type ConnectionContext, Server, type WSMessage } from 'partyserver'
 import { randomName } from '@/rooms/names.server'
-import { isWithinLimit, networkOf } from '@/rooms/network.server'
+import { isWithinLimit, LATE_MESSAGE_LIMIT, networkOf, refusal } from '@/rooms/network.server'
 import {
   type ChatMessage,
+  FLOOD_CODE,
   isPin,
   LEFT_CODE,
   MAX_ROOM_MESSAGES,
@@ -13,7 +14,7 @@ import {
   type ServerEvent,
   TOO_MANY_PINS_CODE,
 } from '@/rooms/protocol'
-import { getLobby } from '@/rooms/rooms.server'
+import { getFloodGuard, getLobby } from '@/rooms/rooms.server'
 
 const MINUTE = 60_000
 const IDLE_LIMIT = 5 * MINUTE
@@ -59,6 +60,8 @@ export class ChatRoom extends Server {
    */
   private recentSends: Send[] = []
 
+  private lateMessages = 0
+
   /** The last change to the home page's list, so that the next one waits for it. */
   private listing: Promise<unknown> = Promise.resolve()
 
@@ -93,8 +96,8 @@ export class ChatRoom extends Server {
     // Set when reconnecting: another room can have taken the name meanwhile
     const joinedAt = new URL(request.url).searchParams.get('createdAt')
     const isOpen = this.expiresAt && (!joinedAt || Number(joinedAt) === createdAt)
-    const refusal = isOpen ? await this.checkPin(request) : refusedResponse(ROOM_ENDED_CODE)
-    return refusal ?? super.fetch(request)
+    const refused = isOpen ? await this.checkPin(request) : refusal(ROOM_ENDED_CODE)
+    return refused ?? super.fetch(request)
   }
 
   async onStart() {
@@ -128,15 +131,16 @@ export class ChatRoom extends Server {
   }
 
   async onMessage(connection: Connection<Participant>, data: WSMessage) {
+    if (connection.readyState !== WebSocket.OPEN) return this.onLateMessage()
     if (!connection.state) return endConnection(connection)
 
     const event = parseClientEvent(data)
-    if (!event) return
-
     const retryAfter = await this.takeSendSlot(
       connection.state,
-      event.type === 'voice' ? VOICE_COST : 1,
+      event?.type === 'voice' ? VOICE_COST : 1,
     )
+    if (!event) return retryAfter > 0 ? this.disconnectFlooder(connection) : undefined
+
     // A voice message is saved without its audio, so that the history shows that there was one
     const text = event.type === 'voice' ? '' : event.text
     if (retryAfter > 0) {
@@ -152,6 +156,24 @@ export class ChatRoom extends Server {
     const message: ChatMessage = this.saveMessage(connection.state, text)
     if (event.type === 'voice') message.voice = event.voice
     this.announce({ type: 'message', message, expiresAt: this.expiresAt })
+  }
+
+  /** Only for invalid messages: the app never sends any, so people who just type fast cannot get here. */
+  private async disconnectFlooder(connection: Connection<Participant>) {
+    // Several messages can be refused at once, which is still one strike
+    if (connection.readyState !== WebSocket.OPEN) return
+    connection.close(FLOOD_CODE, 'Too many invalid messages')
+    const network = connection.state?.network
+    if (network) await getFloodGuard(network).addStrike()
+  }
+
+  private async onLateMessage() {
+    if (++this.lateMessages !== LATE_MESSAGE_LIMIT) return
+    // Nobody's `onClose` runs after a restart
+    if (this.expiresAt) await this.expectReturn()
+    await this.listing
+    await this.ctx.storage.sync()
+    this.ctx.abort('Cut off a connection that kept sending after it was closed')
   }
 
   onClose(_connection: Connection, code: number) {
@@ -175,11 +197,14 @@ export class ChatRoom extends Server {
 
   private async endIfEmpty(leftOnPurpose: boolean) {
     if (!this.expiresAt || [...this.getConnections()].length) return
-    if (leftOnPurpose) return this.end()
+    return leftOnPurpose ? this.end() : this.expectReturn()
+  }
 
+  /** Ends the room if nobody joins again soon. */
+  private async expectReturn() {
     this.ctx.storage.kv.put('emptyUntil', Date.now() + EMPTY_LIMIT)
     this.setListed(false)
-    await this.ctx.storage.setAlarm(this.expiresAt)
+    await this.ctx.storage.setAlarm(this.expiresAt!)
   }
 
   private async end() {
@@ -235,7 +260,7 @@ export class ChatRoom extends Server {
     // No PIN, or not a possible one. And a browser that missed the answer sends the same PIN again,
     // which tells a guesser nothing new, so it counts once
     const wrongPins = this.wrongPinsFrom(visitor).pins ?? []
-    if (!isPin(typedPin) || wrongPins.includes(typedPin)) return refusedResponse(PIN_NEEDED_CODE)
+    if (!isPin(typedPin) || wrongPins.includes(typedPin)) return refusal(PIN_NEEDED_CODE)
 
     const { kv } = this.ctx.storage
     kv.put('wrongPins', (kv.get<number>('wrongPins') ?? 0) + 1)
@@ -248,13 +273,13 @@ export class ChatRoom extends Server {
         pins: from === visitor ? [...pins, typedPin] : undefined,
       })
     }
-    return this.pinBlock(visitor, network) ?? refusedResponse(PIN_NEEDED_CODE)
+    return this.pinBlock(visitor, network) ?? refusal(PIN_NEEDED_CODE)
   }
 
   /** The answer after too many wrong PINs, or undefined while another try is allowed. */
   private pinBlock(visitor: string, network: string | undefined) {
     const inRoom = this.ctx.storage.kv.get<number>('wrongPins') ?? 0
-    if (inRoom >= ROOM_PIN_LIMIT) return refusedResponse(TOO_MANY_PINS_CODE)
+    if (inRoom >= ROOM_PIN_LIMIT) return refusal(TOO_MANY_PINS_CODE)
 
     const byVisitor = this.wrongPinsFrom(visitor)
     const byNetwork = this.wrongPinsFrom(network)
@@ -262,9 +287,7 @@ export class ChatRoom extends Server {
       byVisitor.count >= VISITOR_PIN_LIMIT ? byVisitor.lastAt : 0,
       byNetwork.count >= NETWORK_PIN_LIMIT ? byNetwork.lastAt : 0,
     )
-    return since
-      ? refusedResponse(TOO_MANY_PINS_CODE, `${since + PIN_WAIT - Date.now()}`)
-      : undefined
+    return since ? refusal(TOO_MANY_PINS_CODE, `${since + PIN_WAIT - Date.now()}`) : undefined
   }
 
   /** Starts over once the last wrong PIN is `PIN_WAIT` ago. Stored, because a quiet room loses its memory. */
@@ -368,17 +391,6 @@ function send(connection: Connection, event: ServerEvent) {
 
 function endConnection(connection: Connection) {
   connection.close(ROOM_ENDED_CODE, 'Room ended')
-}
-
-/**
- * Accepts the socket only to close it, because browsers hide the status of a refused one.
- * A close from `onConnect` would reach the browser about 10 seconds late.
- */
-function refusedResponse(code: number, reason?: string) {
-  const { 0: client, 1: server } = new WebSocketPair()
-  server.accept()
-  server.close(code, reason)
-  return new Response(null, { status: 101, webSocket: client })
 }
 
 /** Connection IDs are chosen by the client, so sharing them would let others pose as the sender. */

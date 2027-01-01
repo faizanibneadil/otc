@@ -54,10 +54,13 @@ export function Room({ roomId, createdPin }: RoomProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const sendButtonRef = useRef<HTMLButtonElement>(null)
   const holdStartRef = useRef({ x: 0, y: 0 })
-  const recorder = useVoiceRecorder(status !== 'ended' && status !== 'full', (voice, sendNow) => {
-    if (sendNow) sendVoice(voice)
-    else room.setUnsentVoice(voice)
-  })
+  const recorder = useVoiceRecorder(
+    status !== 'ended' && status !== 'full' && status !== 'blocked',
+    (voice, sendNow) => {
+      if (sendNow) sendVoice(voice)
+      else room.setUnsentVoice(voice)
+    },
+  )
   const { phase } = recorder
   const { muteSoundRef } = room
   useEffect(() => {
@@ -67,6 +70,9 @@ export function Room({ roomId, createdPin }: RoomProps) {
 
   if (status === 'ended') return <RoomClosed />
   if (status === 'full') return <RoomFull />
+  if (status === 'blocked') {
+    return <NetworkBlocked until={room.blockedUntil!} onTimeUp={room.joinAgain} />
+  }
   if (room.pinProblem === 'too-many') {
     return <PinBlocked roomId={roomId} allowedAt={room.pinAllowedAt} onAllowed={room.allowPin} />
   }
@@ -422,17 +428,46 @@ function PinBlocked({ roomId, allowedAt, onAllowed }: PinBlockedProps) {
         {allowedAt ? (
           <>
             <p>Too many wrong PINs from this device or network. You can try again in</p>
-            {/* Hidden, or a screen reader would read every second out loud */}
-            <p aria-hidden="true" className="text-5xl font-semibold tabular-nums">
-              <Countdown closesAt={allowedAt} onTimeUp={onAllowed} />
-            </p>
-            <p className="sr-only">10 minutes or less.</p>
+            <WaitTime until={allowedAt} onTimeUp={onAllowed} />
           </>
         ) : (
           <p>This room got too many wrong PINs, so nobody new can enter. Ask for a new room.</p>
         )}
       </div>
     </RedPage>
+  )
+}
+
+type WaitTimeProps = { until: number; onTimeUp: () => void }
+
+/** After someone on this internet connection flooded rooms. It can be another person on the same WiFi. */
+function NetworkBlocked({ until, onTimeUp }: WaitTimeProps) {
+  return (
+    <RedPage>
+      <h1 className="font-heading text-4xl font-bold tracking-tight text-balance md:text-5xl">
+        Your network is blocked for now
+      </h1>
+      <div role="alert" className="flex max-w-xl flex-col gap-3 text-lg text-balance">
+        <p>
+          A device on your internet connection sent too many invalid messages. It may not be yours,
+          because people on the same WiFi or mobile network can share a connection. You can join
+          rooms again in
+        </p>
+        <WaitTime until={until} onTimeUp={onTimeUp} />
+      </div>
+    </RedPage>
+  )
+}
+
+function WaitTime({ until, onTimeUp }: WaitTimeProps) {
+  return (
+    <>
+      {/* Hidden, or a screen reader would read every second out loud */}
+      <p aria-hidden="true" className="text-5xl font-semibold tabular-nums">
+        <Countdown closesAt={until} onTimeUp={onTimeUp} />
+      </p>
+      <p className="sr-only">10 minutes or less.</p>
+    </>
   )
 }
 

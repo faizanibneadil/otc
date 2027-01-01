@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { env } from 'cloudflare:workers'
-import { isWithinLimit, networkOf } from '@/rooms/network.server'
-import { MAX_KEY_LENGTH, parseRoomId } from '@/rooms/protocol'
-import { getRoom } from '@/rooms/rooms.server'
+import { answerSocket, isWithinLimit, networkOf, refusal } from '@/rooms/network.server'
+import { BLOCKED_CODE, MAX_KEY_LENGTH, parseRoomId } from '@/rooms/protocol'
+import { getFloodGuard, getRoom } from '@/rooms/rooms.server'
 
 export const Route = createFileRoute('/api/rooms/$roomId')({
   server: {
@@ -17,10 +17,13 @@ export const Route = createFileRoute('/api/rooms/$roomId')({
         if (key && new TextEncoder().encode(key).length > MAX_KEY_LENGTH) {
           return new Response('_pk is too long', { status: 400 })
         }
-        if (!(await isWithinLimit(env.JOIN_LIMIT, networkOf(request)))) {
+        const network = networkOf(request)
+        if (!(await isWithinLimit(env.JOIN_LIMIT, network))) {
           return new Response('Too many joins', { status: 429, headers: { 'Retry-After': '60' } })
         }
-        return getRoom(roomId).fetch(request)
+        const blockedFor = network ? await getFloodGuard(network).blockedFor() : 0
+        if (blockedFor > 0) return answerSocket(refusal(BLOCKED_CODE, `${blockedFor}`))
+        return answerSocket(await getRoom(roomId).fetch(request))
       },
     },
   },

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { RoomAvatar } from '@/components/room/RoomAvatar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { type OpenRoom, roomName } from '@/rooms/protocol'
+import { BLOCKED_CODE, type OpenRoom, roomName } from '@/rooms/protocol'
 
 /** A browser waits minutes for an answer, and Chrome holds back the connection of a room in another tab meanwhile. */
 const ANSWER_TIMEOUT = 5000
@@ -52,9 +52,11 @@ function useOpenRooms() {
         setFailed(false)
         setRooms(JSON.parse(data))
       }
-      socket.onclose = () => {
+      socket.onclose = ({ code }) => {
         clearTimeout(retryTimer)
         live = false
+        // For minutes, and each try would cost a request. The Refresh button still works
+        if (code === BLOCKED_CODE) return
         retryTimer = setTimeout(connect, RETRY_DELAY)
       }
     }

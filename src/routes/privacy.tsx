@@ -62,7 +62,7 @@ function PrivacyPage() {
           messages a room can have. It always closes one hour after it was created. The room then
           deletes its messages, names and PINs, and it is taken off the home page. Our hosting
           provider keeps a recovery history of the storage for up to 30 days, so deleted messages,
-          names, PINs and those IP addresses may remain recoverable for that time.
+          names, PINs and the IP addresses described below may remain recoverable for that time.
         </p>
       </LegalSection>
 
@@ -73,8 +73,10 @@ function PrivacyPage() {
             created, how often rooms can be joined and how much can be sent from one connection, so
             that nobody can flood the service. A room keeps the address of the people in it while
             they are connected and for a short time after, and the address of someone who enters a
-            wrong PIN until the room closes, so that nobody can guess it. It is not shown to others
-            in the room.
+            wrong PIN until the room closes, so that nobody can guess it. If a connection is cut off
+            for flooding OTC with invalid messages, we keep its address for ten minutes after the
+            last time, and after several times it cannot join any room until then. Addresses are not
+            shown to others in the room.
           </li>
           <li>
             <strong>Server logs.</strong> When our server handles a request, for example when you

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  BLOCKED_CODE,
   type ChatMessage,
   LEFT_CODE,
   PIN_NEEDED_CODE,
@@ -29,13 +30,15 @@ const VOICE_ECHO_TIMEOUT = 60_000
  * the PIN of a private room that this person just created.
  */
 export function useChatRoom(roomId: string, createdPin?: string) {
-  const [status, setStatus] = useState<'connecting' | 'open' | 'locked' | 'ended' | 'full'>(
-    'connecting',
-  )
+  const [status, setStatus] = useState<
+    'connecting' | 'open' | 'locked' | 'blocked' | 'ended' | 'full'
+  >('connecting')
   /** Set while a private room keeps this person out. */
   const [pinProblem, setPinProblem] = useState<'missing' | 'wrong' | 'too-many'>()
   /** On this browser's clock: when the next PIN may be tried. Undefined if never. */
   const [pinAllowedAt, setPinAllowedAt] = useState<number>()
+  /** On this browser's clock: when this internet connection may join a room again. */
+  const [blockedUntil, setBlockedUntil] = useState<number>()
   /** Of a private room, once inside. */
   const [pin, setPin] = useState<string>()
   const typedPinRef = useRef(createdPin)
@@ -61,7 +64,7 @@ export function useChatRoom(roomId: string, createdPin?: string) {
   /** Turned on while the microphone records, which would pick the sound up. */
   const muteSoundRef = useRef(false)
   const playSound = useMessageSound()
-  const stopped = status === 'ended' || status === 'full' || status === 'locked'
+  const stopped = ['ended', 'full', 'locked', 'blocked'].includes(status)
   /**
    * When the time is up, joins again to ask the room. Only its answer counts: after a locked phone or
    * a lost network, `closesAt` can be older than messages that kept the room open.
@@ -164,6 +167,9 @@ export function useChatRoom(roomId: string, createdPin?: string) {
           setPinProblem(code === TOO_MANY_PINS_CODE ? 'too-many' : typedPin ? 'wrong' : 'missing')
           setPinAllowedAt(reason ? Date.now() + Number(reason) : undefined)
           setStatus('locked')
+        } else if (code === BLOCKED_CODE) {
+          setBlockedUntil(Date.now() + Number(reason))
+          setStatus('blocked')
         } else reconnect()
       }
 
@@ -259,6 +265,8 @@ export function useChatRoom(roomId: string, createdPin?: string) {
 
   const allowPin = useCallback(() => setPinProblem('missing'), [])
 
+  const joinAgain = useCallback(() => setStatus('connecting'), [])
+
   function enterPin(typedPin: string) {
     typedPinRef.current = typedPin
     setStatus('connecting')
@@ -269,6 +277,8 @@ export function useChatRoom(roomId: string, createdPin?: string) {
     pinProblem,
     pinAllowedAt,
     allowPin,
+    blockedUntil,
+    joinAgain,
     enterPin,
     pin,
     senderId,

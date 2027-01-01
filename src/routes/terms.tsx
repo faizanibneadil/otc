@@ -20,7 +20,7 @@ function TermsPage() {
   return (
     <LegalPage
       title="Terms and Conditions"
-      updated="30 December 2026"
+      updated="1 January 2027"
       intro="These are the rules for using OTC. By creating or joining a room, you agree to them. If you do not agree, please do not use OTC."
     >
       <LegalSection title="Who we are">
@@ -33,10 +33,12 @@ function TermsPage() {
       <LegalSection title="What OTC does">
         <p>
           OTC gives you temporary chat rooms for text messages. It is free and needs no account. A
-          room closes five minutes after its last message, or five minutes after it was created if
-          nobody writes, and always one hour after it was created. Its messages are then deleted and
-          cannot be opened again by anyone who was in it, so copy what you need before that. Our
-          hosting provider may keep recovery copies for up to 30 days.
+          room closes when the last person leaves it, or one minute later if they only closed the
+          tab or lost the connection. It also closes five minutes after its last message, or five
+          minutes after it was created if nobody writes, and always one hour after it was created.
+          Its messages are then deleted and cannot be opened again by anyone who was in it, so copy
+          what you need before that. Our hosting provider may keep recovery copies for up to 30
+          days.
         </p>
       </LegalSection>
 
@@ -49,10 +51,11 @@ function TermsPage() {
 
       <LegalSection title="Rooms are not private spaces">
         <p>
-          Anyone who has a room&rsquo;s ID or link can join it, read every message still in it and
-          copy what they see. We do not check who people are. Share the ID only with people you want
-          in the room, and do not send passwords, card numbers or other secrets. Messages are not
-          end-to-end encrypted.
+          The home page shows the name of every open room. Anyone can join a public room, read every
+          message still in it and copy what they see. A private room asks for the PIN its creator
+          chose, but anyone who has the PIN can enter and pass it on. We do not check who people
+          are. Do not send passwords, card numbers or other secrets. Messages are not end-to-end
+          encrypted.
         </p>
       </LegalSection>
 
@@ -65,9 +68,10 @@ function TermsPage() {
           <li>share someone&rsquo;s private information without their permission</li>
           <li>share content you have no right to share</li>
           <li>send spam, malware or links to them</li>
+          <li>give a room a name that breaks these rules, because everyone can see it</li>
           <li>
-            get around the sending limits, overload the service, or enter rooms by guessing their
-            IDs
+            get around the sending limits, overload the service, or enter private rooms by guessing
+            their PINs
           </li>
         </ul>
       </LegalSection>
@@ -79,8 +83,8 @@ function TermsPage() {
         </p>
         <p>
           We do not review messages before they appear. To report abuse, write to {operator.email}{' '}
-          with the room ID and the time, as soon as you can, because rooms delete themselves. We may
-          block access or pass information to authorities when these terms are broken or the law
+          with the room name and the time, as soon as you can, because rooms delete themselves. We
+          may block access or pass information to authorities when these terms are broken or the law
           requires it.
         </p>
       </LegalSection>

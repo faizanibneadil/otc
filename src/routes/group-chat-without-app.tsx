@@ -24,17 +24,17 @@ function GroupChatWithoutAppPage() {
       <LegalSection title="How to start the group">
         <ol className="flex list-decimal flex-col gap-2 pl-5">
           <li>
-            <Link to="/">Create a room</Link> and press Copy link at the top (a chain icon on small
-            phones).
+            <Link to="/">Create a room</Link>. Choose Private and a PIN if only your group should
+            get in, because anyone can join a public room from the home page.
           </li>
           <li>
-            Send the link to everyone, by any app, email or text message. It does not matter if they
-            all use different apps.
+            Press Copy link at the top (a chain icon on small phones) and send the link to everyone,
+            with the PIN, by any app, email or text message. It does not matter if they all use
+            different apps.
           </li>
           <li>
-            If people are standing next to you, read out the room ID instead. It has 10 letters and
-            numbers, leaves out the letters i, l, o and u so that nobody mixes them up with digits,
-            and works in capitals too.
+            If people are standing next to you, tell them the room name instead. They find it on the
+            home page.
           </li>
         </ol>
         <p>People who join late see what was said before, up to the last 500 messages.</p>
@@ -56,15 +56,16 @@ function GroupChatWithoutAppPage() {
       <LegalSection title="What to know before you invite everyone">
         <ul>
           <li>
-            The room closes after five minutes without a message, and always one hour after it was
-            created. <Link to="/how-it-works">How it works</Link> explains the timer.
+            The room closes when everyone has left, after five minutes without a message, and always
+            one hour after it was created. <Link to="/how-it-works">How it works</Link> explains the
+            timer.
           </li>
           <li>
             There are no notifications. People see new messages while they have the page open.
           </li>
           <li>
-            There is no admin who can remove someone. If the link reaches the wrong person, start a
-            new room and share that link instead.
+            There is no admin who can remove someone. If the PIN reaches the wrong person, start a
+            new room with another one.
           </li>
           <li>
             One person can send up to 10 messages in 10 seconds. After that, the room asks them to

@@ -8,7 +8,7 @@ export const Route = createFileRoute('/how-it-works')({
       {
         name: 'description',
         content:
-          'How to open a temporary chat room without an account, invite people with a room ID, and what happens to the messages when the room closes.',
+          'How to open a temporary chat room without an account, invite people by name, link or PIN, and what happens to the messages when the room closes.',
       },
     ],
   }),
@@ -19,19 +19,22 @@ function HowItWorksPage() {
   return (
     <LegalPage
       title="How it works"
-      intro="OTC (One Time Chat) gives you a temporary chat room in your browser. You share its ID, talk, and the room closes by itself."
+      intro="OTC (One Time Chat) gives you a temporary chat room in your browser. You share its name, talk, and the room closes by itself."
     >
       <LegalSection title="How to start a temporary chat">
         <ol className="flex list-decimal flex-col gap-2 pl-5">
           <li>
             Press Create room on the <Link to="/">home page</Link>. There is no account to make and
-            nothing to install.
+            nothing to install. Give the room a name, or leave it empty for a random one.
           </li>
           <li>
-            Send the room ID or the link to the people you want in the chat. You can also read the
-            ID out on a call, because it is only 10 letters and numbers.
+            Choose public or private. Anyone can join a public room. For a private one you choose a
+            4-digit PIN, and people need it to get in.
           </li>
-          <li>They open the link, or type the ID on the home page and press Join room.</li>
+          <li>
+            Tell people the name or send them the link, and the PIN if there is one. They find the
+            room on the home page, or open the link.
+          </li>
         </ol>
         <p>
           Nobody is asked for a name, an email address or a phone number. The room shows how many
@@ -41,24 +44,36 @@ function HowItWorksPage() {
 
       <LegalSection title="When does a chat room close?">
         <p>
-          A room closes after five minutes without a message. Every message starts those five
-          minutes again, but no room stays open for longer than one hour after it was created. If
-          you need more time, create a new room and share the new ID.
+          A room closes as soon as the last person leaves it. It also closes after five minutes
+          without a message. Every message starts those five minutes again, but no room stays open
+          for longer than one hour after it was created. If you need more time, create a new room.
+        </p>
+        <p>
+          Pressing the logo or the back button counts as leaving. If the last person closes the tab,
+          refreshes the page or loses the connection, the room leaves the home page at once but
+          waits one minute for someone to return. To send the link from another app, keep the room
+          open.
         </p>
       </LegalSection>
 
       <LegalSection title="What happens to the messages?">
         <p>
-          They are deleted when the room closes, and the ID stops working, so nobody can open the
-          room again. Our hosting provider may keep recovery copies for up to 30 days. The{' '}
-          <Link to="/privacy">Privacy Policy</Link> has the details.
+          They are deleted when the room closes, the room leaves the home page, and nobody can open
+          it again. Its name is then free for a new room. Our hosting provider may keep recovery
+          copies for up to 30 days. The <Link to="/privacy">Privacy Policy</Link> has the details.
         </p>
       </LegalSection>
 
       <LegalSection title="Who can read a room?">
         <p>
-          Anyone who has the room ID, including people who join late. Messages are not end-to-end
-          encrypted, so do not send passwords, card numbers or anything else you must keep secret.
+          Everyone who visits the home page can join a public room and read what was written before.
+          In a private room, only people who entered the PIN can read, and the PIN shows above the
+          message box so that they can pass it on. The home page shows the names of both kinds, so
+          do not put a secret in the name.
+        </p>
+        <p>
+          Messages are not end-to-end encrypted, so do not send passwords, card numbers or anything
+          else you must keep secret.
         </p>
       </LegalSection>
 

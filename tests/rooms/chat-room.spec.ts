@@ -3,10 +3,15 @@ import { env, exports } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import {
   type ChatMessage,
+  LEFT_CODE,
   MAX_KEY_LENGTH,
   MAX_MESSAGE_LENGTH,
+  type OpenRoom,
+  parseRoomId,
+  PIN_NEEDED_CODE,
   ROOM_ENDED_CODE,
   type ServerEvent,
+  TOO_MANY_PINS_CODE,
 } from '@/rooms/protocol'
 
 const MINUTE = 60_000
@@ -25,15 +30,23 @@ const url = (path: string) => `https://otc.test/api/rooms${path}`
 const stubOf = (roomId: string) => exports.ChatRoom.getByName(roomId)
 const setMinute = (minutes: number) => vi.setSystemTime(START + minutes * MINUTE)
 
-async function createRoom() {
-  const response = await exports.default.fetch(url(''), { method: 'POST' })
+const requestRoom = (options: object = {}) =>
+  exports.default.fetch(url(''), { method: 'POST', body: JSON.stringify(options) })
+
+async function createRoom(options?: object) {
+  const response = await requestRoom(options)
   expect(response.status).toBe(201)
   return (await response.json<{ roomId: string }>()).roomId
 }
 
 /** Connects like a browser does and records everything the room sends. */
-async function connect(roomId: string, secret: string = crypto.randomUUID(), ip?: string) {
-  const response = await exports.default.fetch(url(`/${roomId}?_pk=${secret}`), {
+async function connect(
+  roomId: string,
+  secret: string = crypto.randomUUID(),
+  ip?: string,
+  pin = '',
+) {
+  const response = await exports.default.fetch(url(`/${roomId}?_pk=${secret}&pin=${pin}`), {
     headers: { Upgrade: 'websocket', ...(ip && { 'CF-Connecting-IP': ip }) },
   })
   expect(response.status).toBe(101)
@@ -65,8 +78,8 @@ async function connect(roomId: string, secret: string = crypto.randomUUID(), ip?
   }
 }
 
-async function join(roomId: string, secret?: string, ip?: string) {
-  const person = await connect(roomId, secret, ip)
+async function join(roomId: string, secret?: string, ip?: string, pin?: string) {
+  const person = await connect(roomId, secret, ip, pin)
   await vi.waitFor(() => expect(person.welcomes()).toHaveLength(1))
   return { ...person, welcome: person.welcomes()[0] }
 }
@@ -102,10 +115,10 @@ async function expectEnded(roomId: string) {
 }
 
 describe('creating and joining', () => {
-  test('every room gets its own easy to read ID', async () => {
+  test('every room without a name gets a random one of its own', async () => {
     const ids = await Promise.all([createRoom(), createRoom(), createRoom()])
     expect(new Set(ids).size).toBe(3)
-    for (const id of ids) expect(id).toMatch(/^[0-9a-hjkmnp-tv-z]{10}$/)
+    for (const id of ids) expect(id).toMatch(/^[a-z]+-[a-z]+(-\d+)?$/)
   })
 
   test('a new room is empty and reports when it will end', async () => {
@@ -114,7 +127,7 @@ describe('creating and joining', () => {
     expect(welcome.expiresAt).toBe(START + 5 * MINUTE)
   })
 
-  test('an ID typed in capitals opens the same room', async () => {
+  test('a name typed in capitals opens the same room', async () => {
     const roomId = await createRoom()
     await say(await join(roomId), 'hello')
     const { welcome } = await join(roomId.toUpperCase())
@@ -126,6 +139,188 @@ describe('creating and joining', () => {
   test('a plain HTTP request to a room is refused', async () => {
     const response = await exports.default.fetch(url(`/${await createRoom()}`))
     expect(response.status).toBe(426)
+  })
+})
+
+describe('room names', () => {
+  test.each([
+    ['Friday Plans!', 'friday-plans'],
+    ["  Ali's   room ", 'alis-room'],
+    ['دوستوں کی محفل', 'دوستوں-کی-محفل'],
+    ['हमारी चैट', 'हमारी-चैट'],
+    ['https://otc.devslix.com/room/friday-plans?utm_source=x', 'friday-plans'],
+    [`join https://otc.devslix.com/room/${encodeURIComponent('हमारी-चैट')}`, 'हमारी-चैट'],
+    ['', null],
+    ['!!! 👋', null],
+    ['https://otc.devslix.com/room/%', null],
+    ['x'.repeat(30), 'x'.repeat(30)],
+    ['x'.repeat(31), null],
+  ])('"%s" becomes %s, and stays that when read again', (typed, roomId) => {
+    expect(parseRoomId(typed)).toBe(roomId)
+    if (roomId) expect(parseRoomId(roomId)).toBe(roomId)
+  })
+
+  test('a taken name is refused, however it is written, until the room ends', async () => {
+    expect(await createRoom({ name: 'Friday Plans' })).toBe('friday-plans')
+    const ali = await join('friday-plans')
+    await say(ali, 'hello')
+    expect((await requestRoom({ name: 'friday  PLANS', pin: '1234' })).status).toBe(409)
+    expect((await join('friday-plans')).welcome.messages).toHaveLength(1)
+
+    setMinute(5)
+    await runDurableObjectAlarm(stubOf('friday-plans'))
+    expect(await createRoom({ name: 'Friday Plans' })).toBe('friday-plans')
+    expect((await join('friday-plans')).welcome.messages).toEqual([])
+    expect(ali.closeCode()).toBe(ROOM_ENDED_CODE)
+  })
+
+  test('of two people who ask for the same name at once, one gets it', async () => {
+    const answers = await Promise.all([
+      requestRoom({ name: 'race' }),
+      requestRoom({ name: 'race' }),
+    ])
+    expect(answers.map(({ status }) => status).toSorted()).toEqual([201, 409])
+  })
+
+  test.each([
+    'not json',
+    '{"name":""}',
+    '{"name":5}',
+    '{"name":"ok","pin":1234}',
+    '{"pin":"123"}',
+    '{"pin":"12345"}',
+    '{"pin":null}',
+  ])('the invalid request %s creates nothing', async (body) => {
+    const response = await exports.default.fetch(url(''), { method: 'POST', body })
+    expect(response.status).toBe(400)
+  })
+})
+
+describe('private rooms', () => {
+  const expectRefused = async (code: number, ...args: Parameters<typeof connect>) => {
+    const person = await connect(...args)
+    await vi.waitFor(() => expect(person.closeCode()).toBe(code))
+    expect(person.welcomes()).toEqual([])
+  }
+
+  test('only open with the PIN, which people inside can see', async () => {
+    const roomId = await createRoom({ pin: '0427' })
+    await expectRefused(PIN_NEEDED_CODE, roomId)
+    await expectRefused(PIN_NEEDED_CODE, roomId, 'sara', undefined, '0428')
+    expect((await join(roomId, 'sara', undefined, '0427')).welcome.pin).toBe('0427')
+    expect((await join(await createRoom())).welcome.pin).toBeUndefined()
+  })
+
+  test('let people back in without the PIN, but nobody else', async () => {
+    const roomId = await createRoom({ pin: '1234' })
+    const ali = await join(roomId, 'ali', undefined, '1234')
+    ali.socket.close()
+    await evictDurableObject(stubOf(roomId))
+    await join(roomId, 'ali')
+    await expectRefused(PIN_NEEDED_CODE, roomId, 'sara')
+    // What others see of Ali does not work as his key
+    await expectRefused(PIN_NEEDED_CODE, roomId, ali.welcome.senderId)
+  })
+
+  test('stop one network from guessing for a minute, and nobody else', async () => {
+    const roomId = await createRoom({ pin: '1234' })
+    for (let n = 0; n < 10; n++)
+      await expectRefused(PIN_NEEDED_CODE, roomId, 'x', '1.1.1.1', '0000')
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '1.1.1.1', '1234')
+    await join(roomId, 'sara', '2.2.2.2', '1234')
+    setMinute(1)
+    await join(roomId, 'x', '1.1.1.1', '1234')
+  })
+
+  test('let nobody new in after 100 wrong PINs, also after a pause', async () => {
+    const roomId = await createRoom({ pin: '1234' })
+    await join(roomId, 'ali', '3.3.3.3', '1234')
+    await runInDurableObject(stubOf(roomId), (_, { storage }) => storage.kv.put('wrongPins', 99))
+    await expectRefused(PIN_NEEDED_CODE, roomId, 'x', '1.1.1.1', '0000')
+    await evictDurableObject(stubOf(roomId))
+    await expectRefused(TOO_MANY_PINS_CODE, roomId, 'x', '2.2.2.2', '1234')
+    await join(roomId, 'ali', '3.3.3.3')
+  })
+})
+
+describe('the list of open rooms', () => {
+  /** Watches the list like the home page does. Rooms of other tests can be in it too. */
+  async function watch() {
+    const response = await exports.default.fetch(url(''), { headers: { Upgrade: 'websocket' } })
+    const socket = response.webSocket!
+    let rooms: OpenRoom[] = []
+    socket.addEventListener('message', ({ data }) => void (rooms = JSON.parse(data as string)))
+    socket.accept()
+    sockets.push(socket)
+    return (roomId: string) => rooms.find((room) => room.roomId === roomId)
+  }
+
+  test('shows public and private rooms right away, without the PIN', async () => {
+    const find = await watch()
+    const [open, locked] = [await createRoom(), await createRoom({ pin: '1234' })]
+    await join(open)
+    await join(locked, 'ali', undefined, '1234')
+    await vi.waitFor(() => {
+      expect(find(open)).toEqual({ roomId: open, isPrivate: false })
+      expect(find(locked)).toEqual({ roomId: locked, isPrivate: true })
+    })
+    const findLater = await watch()
+    await vi.waitFor(() => expect(findLater(locked)).toBeDefined())
+  })
+
+  test('still reaches open home pages after the list slept', async () => {
+    const find = await watch()
+    await evictDurableObject(exports.Lobby.getByName('lobby'))
+    const roomId = await createRoom()
+    await join(roomId)
+    await vi.waitFor(() => expect(find(roomId)).toBeDefined())
+  })
+
+  test('drops a room the moment it ends', async () => {
+    const find = await watch()
+    const roomId = await createRoom()
+    await join(roomId)
+    await vi.waitFor(() => expect(find(roomId)).toBeDefined())
+    setMinute(5)
+    await runDurableObjectAlarm(stubOf(roomId))
+    await vi.waitFor(() => expect(find(roomId)).toBeUndefined())
+  })
+
+  test('has only rooms with someone inside', async () => {
+    const find = await watch()
+    const [unopened, roomId] = [await createRoom(), await createRoom()]
+    const [ali, sara] = [await join(roomId, 'ali'), await join(roomId)]
+    await vi.waitFor(() => expect(find(roomId)).toBeDefined())
+    expect(find(unopened)).toBeUndefined()
+
+    sara.socket.close(LEFT_CODE)
+    await vi.waitFor(() => expect(ali.people()).toBe(1))
+    expect(find(roomId)).toBeDefined()
+    ali.socket.close()
+    await vi.waitFor(() => expect(find(roomId)).toBeUndefined())
+    await join(roomId, 'ali')
+    await vi.waitFor(() => expect(find(roomId)).toBeDefined())
+  })
+
+  test('keeps a new room that has the name of one that ended', async () => {
+    const roomId = await createRoom({ name: 'again' })
+    setMinute(5)
+    await runDurableObjectAlarm(stubOf(roomId))
+    await createRoom({ name: 'again' })
+    await join(roomId)
+    await exports.Lobby.getByName('lobby').remove(roomId, START)
+    const find = await watch()
+    await vi.waitFor(() => expect(find(roomId)).toBeDefined())
+  })
+
+  test('also answers a plain HTTP request, for browsers that block WebSockets', async () => {
+    const roomId = await createRoom({ pin: '1234' })
+    await join(roomId, 'ali', undefined, '1234')
+    await vi.waitFor(async () => {
+      const response = await exports.default.fetch(url(''))
+      expect(response.headers.get('Cache-Control')).toBe('no-store')
+      expect(await response.json()).toContainEqual({ roomId, isPrivate: true })
+    })
   })
 })
 
@@ -357,6 +552,43 @@ describe('deletion', () => {
     setMinute(5)
     await fireAlarm(roomId)
     await expectDeleted(roomId, [ali])
+  })
+
+  test('a room ends at once when the last person leaves', async () => {
+    const roomId = await createRoom()
+    const [ali, sara] = [await join(roomId), await join(roomId)]
+    await say(ali, 'bye')
+    ali.socket.close(LEFT_CODE)
+    await vi.waitFor(() => expect(sara.people()).toBe(1))
+    await say(sara, 'still here')
+
+    sara.socket.close(LEFT_CODE)
+    await vi.waitFor(async () => expect(await alarmOf(roomId)).toBeNull())
+    await expectDeleted(roomId, [])
+  })
+
+  test('a room waits 1 minute for the last person after a refresh or a lost network', async () => {
+    const roomId = await createRoom()
+    const ali = await join(roomId, 'ali')
+    setMinute(1)
+    await say(ali, 'one moment')
+    ali.socket.close()
+    await vi.waitFor(async () => expect(await alarmOf(roomId)).toBe(START + 2 * MINUTE))
+
+    const back = await join(roomId, 'ali')
+    expect(back.welcome).toMatchObject({
+      messages: [{ text: 'one moment' }],
+      expiresAt: START + 6 * MINUTE,
+    })
+    setMinute(2)
+    await fireAlarm(roomId)
+    expect(await alarmOf(roomId)).toBe(START + 6 * MINUTE)
+
+    back.socket.close()
+    await vi.waitFor(async () => expect(await alarmOf(roomId)).toBe(START + 3 * MINUTE))
+    setMinute(3)
+    await fireAlarm(roomId)
+    await expectDeleted(roomId, [])
   })
 
   test('each message gives the room 5 more minutes, joining does not', async () => {

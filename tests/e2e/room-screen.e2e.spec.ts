@@ -21,7 +21,8 @@ async function ownName(page: Page) {
 /** Creates a room from the landing page. Returns its ID once the chat is open. */
 async function createRoom(page: Page) {
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('link', { name: 'Create a new room' }).first().click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   return new URL(page.url()).pathname.replace('/room/', '')
 }
@@ -30,7 +31,7 @@ async function createRoom(page: Page) {
 async function joinRoom(browser: Browser, typed: string) {
   const page = await (await browser.newContext()).newPage()
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByLabel('Room ID').first().fill(typed)
+  await page.getByLabel('Room name').first().fill(typed)
   await page.getByRole('button', { name: 'Join room' }).first().click()
   await expect(sendButton(page)).toBeEnabled()
   return page
@@ -83,7 +84,8 @@ test('two people chat in a room, and own messages stay own after a refresh', asy
   browser,
 }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('link', { name: 'Create a new room' }).first().click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 
   const friend = await (await browser.newContext()).newPage()
@@ -133,7 +135,7 @@ for (const [arrival, arrive] of [
     'joining by ID',
     async (page: Page, roomId: string) => {
       await page.goto('/', { waitUntil: 'networkidle' })
-      await page.getByLabel('Room ID').first().fill(roomId)
+      await page.getByLabel('Room name').first().fill(roomId)
       await page.getByRole('button', { name: 'Join room' }).first().click()
     },
   ],
@@ -324,13 +326,14 @@ test('an unknown room is closed, and a new one can be started there', async ({ p
   await expect(input(page)).toBeHidden()
   expect(await behind(page.getByRole('main'))).toBe('plain')
   expect(await lowestContrast(page.locator('body'))).toBeGreaterThanOrEqual(4.5)
-  await page.getByRole('button', { name: 'Create a new room' }).click()
+  await page.getByRole('link', { name: 'Create a new room' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
   await expect(page).not.toHaveURL('/room/0000000000')
 })
 
-test('a link that is not a room ID gets the 404 page', async ({ page }) => {
-  const response = await page.goto('/room/hello')
+test('a link that cannot be a room name gets the 404 page', async ({ page }) => {
+  const response = await page.goto('/room/!!')
   expect(response?.status()).toBe(404)
   await expect(page).toHaveTitle('Page not found | OTC')
 })
@@ -427,7 +430,8 @@ for (const width of [390, 1024, 1280]) {
 test('a room that is still open stays open when the time shown has run out', async ({ page }) => {
   await page.clock.install()
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('link', { name: 'Create a new room' }).first().click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 
   // Like a phone that was locked and missed the messages that kept the room open
@@ -436,4 +440,34 @@ test('a room that is still open stays open when the time shown has run out', asy
   await rejoined
   await expect(page.getByText(/Closes in (4:5|5:0)/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
+})
+
+test('joining has a screen of its own, which says what to do when it takes long', async ({
+  page,
+}) => {
+  const { roomId } = await (await page.request.post('/api/rooms')).json()
+  let blocked = true
+  await page.routeWebSocket(`**/api/rooms/${roomId}**`, (socket) => {
+    if (blocked) socket.close()
+    else socket.connectToServer()
+  })
+  await page.clock.install()
+  await page.goto(`/room/${roomId}`, { waitUntil: 'networkidle' })
+  await expect(page.getByRole('status')).toHaveText('Connecting…')
+  await expect(input(page)).toHaveCount(0)
+  await page.clock.runFor(9000)
+  await expect(page.getByRole('status')).toContainText('try another network')
+
+  // In the middle of the screen, with only the line about the terms at the bottom
+  const { width, height } = page.viewportSize()!
+  const content = (await page.getByRole('main').boundingBox())!
+  expect(content.x + content.width / 2).toBeCloseTo(width / 2, 0)
+  expect(content.y + content.height / 2).toBeCloseTo(height / 2, 0)
+  const terms = (await page.getByRole('contentinfo').boundingBox())!
+  expect(terms.y + terms.height).toBeCloseTo(height, 0)
+
+  blocked = false
+  await page.clock.runFor(10_000)
+  await expect(input(page)).toBeFocused()
+  await expect(page.getByText('You are')).toBeVisible()
 })

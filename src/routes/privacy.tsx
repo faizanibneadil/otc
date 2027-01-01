@@ -39,17 +39,21 @@ function PrivacyPage() {
           random name of its sender.
         </p>
         <p>
-          Anyone who has the room ID or link can read the messages, including people who join later,
-          and can copy them. Messages are encrypted on their way to and from our server, but they
-          are not end-to-end encrypted: they are stored in a form that we and our hosting provider
-          could technically read. Do not send passwords, card numbers or other secrets.
+          The name of every room with someone in it, and whether it is private, is shown to everyone
+          on the home page. Anyone can join a public room, read its messages, including the earlier
+          ones, and copy them. A private room stores the PIN its creator chose, lets in only people
+          who enter it, and shows it to everyone inside. Messages are encrypted on their way to and
+          from our server, but they are not end-to-end encrypted: they are stored in a form that we
+          and our hosting provider could technically read. Do not send passwords, card numbers or
+          other secrets.
         </p>
         <p>
-          A room closes five minutes after its last message, or five minutes after it was created if
-          nobody writes. It always closes one hour after it was created. The room then deletes its
-          messages and names, and its ID stops working. Our hosting provider keeps a recovery
-          history of the storage for up to 30 days, so deleted messages and names may remain
-          recoverable for that time.
+          A room closes when the last person leaves it, or one minute later if they only closed the
+          tab or lost the connection. It also closes five minutes after its last message, or five
+          minutes after it was created if nobody writes. It always closes one hour after it was
+          created. The room then deletes its messages, names and PIN, and it is taken off the home
+          page. Our hosting provider keeps a recovery history of the storage for up to 30 days, so
+          deleted messages, names and PINs may remain recoverable for that time.
         </p>
       </LegalSection>
 
@@ -59,14 +63,17 @@ function PrivacyPage() {
             <strong>IP address, for limits.</strong> We use it to limit how many rooms can be
             created, how often rooms can be joined and how much can be sent from one connection, so
             that nobody can flood the service. A room keeps the address of the people in it while
-            they are connected and for a short time after. It is not shown to others in the room.
+            they are connected and for a short time after, and the address of someone who enters a
+            wrong PIN for a short time, so that nobody can guess it. It is not shown to others in
+            the room.
           </li>
           <li>
             <strong>Server logs.</strong> When our server handles a request, for example when you
             create, open or join a room, a log entry is made with details such as the time, the
             address of the page or room, your IP address, your approximate location based on it, and
-            your browser type. Logs do not contain the text of messages. They are kept for up to 7
-            days, and we use them to find faults and abuse.
+            your browser type. For a private room the address can include the PIN that was entered.
+            Logs do not contain the text of messages. They are kept for up to 7 days, and we use
+            them to find faults and abuse.
           </li>
         </ul>
       </LegalSection>
@@ -75,13 +82,14 @@ function PrivacyPage() {
         <p>
           When you open a room, OTC saves one random key for it in your browser&rsquo;s session
           storage. It lets the room recognise your own messages after you refresh the page. It is
-          needed for the chat to work, is different for every room, and is removed by your browser
-          when you close the tab.{' '}
+          needed for the chat to work, is different for every room name, and is removed by your
+          browser when you close the tab.{' '}
         </p>{' '}
         <p>
           Session storage also holds how far you have scrolled on the pages you visited, so that
           going back returns you to the same place. This stays in your browser and is removed in the
-          same way.
+          same way. If you create a private room, the browser also remembers its PIN in the history
+          of that tab, so that you get in without typing it again.
         </p>
         <p>
           Your browser also keeps a small OTC script that shows a &ldquo;You&rsquo;re offline&rdquo;
@@ -153,8 +161,8 @@ function PrivacyPage() {
           Depending on where you live, you may have the right to see, correct or delete your data,
           to receive a copy, to object to its use or to limit it, and to complain to your data
           protection authority. Write to {operator.email} to use these rights. Because there are no
-          accounts, we usually cannot tell which messages are yours, so include the room ID and the
-          time. Some of the data may already be deleted by the time we answer.
+          accounts, we usually cannot tell which messages are yours, so include the room name and
+          the time. Some of the data may already be deleted by the time we answer.
         </p>
       </LegalSection>
 

@@ -8,7 +8,7 @@ export const Route = createFileRoute('/disappearing-messages')({
       {
         name: 'description',
         content:
-          'Start a self-destructing chat room online. The whole room is deleted after five quiet minutes, or one hour at most. See what really goes and what can remain.',
+          'Start a self-destructing chat room online. The whole room is deleted when everyone has left, or after one hour at most. See what really goes and what can remain.',
       },
     ],
   }),
@@ -23,13 +23,15 @@ function DisappearingMessagesPage() {
     >
       <LegalSection title="When the room deletes itself">
         <p>
-          A room is deleted after five minutes without a message, and one hour after it was created
-          even if people are still writing. The time that is left shows at the top of the room. You
-          do not have to switch anything on, and nobody in the room can turn it off.
+          A room is deleted when the last person leaves it, after five minutes without a message,
+          and one hour after it was created even if people are still writing. The time that is left
+          shows at the top of the room. You do not have to switch anything on, and nobody in the
+          room can turn it off.
         </p>
         <p>
-          Everything goes at once: the messages of every person, and the room ID with them. Opening
-          the old link only shows that the room is closed.
+          Everything goes at once: the messages of every person, and the room&rsquo;s place on the
+          home page. The old link then shows that the room is closed, or a new and empty room if
+          someone has used the same name again.
         </p>
       </LegalSection>
       <LegalSection title="What can remain">

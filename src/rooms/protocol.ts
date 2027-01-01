@@ -8,6 +8,21 @@ export const MAX_KEY_LENGTH = 256
 /** WebSocket close code: the room has expired or never existed, so reconnecting is pointless. */
 export const ROOM_ENDED_CODE = 4404
 
+/** WebSocket close code from the browser: the person left on purpose, not by a refresh or a lost network. */
+export const LEFT_CODE = 4000
+
+/** WebSocket close codes of a private room: it needs the right PIN, or it got too many wrong ones. */
+export const PIN_NEEDED_CODE = 4401
+export const TOO_MANY_PINS_CODE = 4429
+
+export const MAX_ROOM_NAME_LENGTH = 30
+
+export const isPin = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9]{4}$/.test(value)
+
+/** What the home page shows of a room. Its WebSocket sends the whole list again on every change. */
+export type OpenRoom = { roomId: string; isPrivate: boolean }
+
 export type ChatMessage = {
   id: number
   /** Same person, same value, for as long as they connect with the same `_pk`. */
@@ -28,6 +43,8 @@ export type ServerEvent =
       type: 'welcome'
       senderId: string
       name: string
+      /** Only in a private room, so that anyone inside can pass it on. */
+      pin?: string
       messages: ChatMessage[]
       expiresAt: number
       now: number
@@ -59,9 +76,28 @@ export function parseClientEvent(data: unknown): ClientEvent | null {
   return { type: 'message', text }
 }
 
-/** Finds the room ID in what a person typed or pasted: the ID itself or a room link. */
+/**
+ * The room ID for a name that a person typed, or for a room link: "Friday Plans!" becomes
+ * "friday-plans". Letters of every script stay. Null when nothing is left or it is too long.
+ */
 export function parseRoomId(input: string) {
-  // Same alphabet and length as generateRoomId in rooms.server.ts
-  const pattern = /(?<![0-9a-z])[0-9a-hjkmnp-tv-z]{10}(?![0-9a-z])/
-  return input.replace(/\s/g, '').toLowerCase().match(pattern)?.[0] ?? null
+  const [, linked] = input.match(/\/room\/([^/?#\s]+)/) ?? []
+  let name = input
+  try {
+    if (linked) name = decodeURIComponent(linked)
+  } catch {
+    return null
+  }
+  const roomId = name
+    .normalize('NFKC')
+    .toLowerCase()
+    // Apostrophes, and the invisible joiners that Urdu and Hindi keyboards add
+    .replace(/['’\u200c\u200d]/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
+    .replace(/^-|-$/g, '')
+  return roomId && roomId.length <= MAX_ROOM_NAME_LENGTH ? roomId : null
 }
+
+/** How a room's name is shown: "Friday Plans" for "friday-plans". */
+export const roomName = (roomId: string) =>
+  roomId.replaceAll('-', ' ').replace(/(^| )\S/g, (start) => start.toUpperCase())

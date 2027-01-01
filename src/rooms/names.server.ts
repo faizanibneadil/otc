@@ -13,7 +13,15 @@ const ANIMALS = `Alpaca Badger Bison Bunny Butterfly Cheetah Cricket Deer Dolphi
   Peacock Penguin Puffin Rabbit Robin Seahorse Seal Sparrow Squirrel Starfish Swan Tiger
   Toucan Turtle Zebra`.split(/\s+/)
 
+const PLACES =
+  `Balcony Bazaar Beach Bridge Cafe Campfire Canyon Castle Corner Cottage Courtyard Cove
+  Garden Harbor Island Lagoon Library Lighthouse Lounge Meadow Oasis Orchard Park Patio Pavilion
+  Rooftop Station Studio Terrace Treehouse Valley Village`.split(/\s+/)
+
 const pick = (words: string[]) => words[Math.floor(Math.random() * words.length)]
 
 /** A name like "Sleepy Panda". There are about 2,900, so it can be taken already. */
 export const randomName = () => `${pick(MOODS)} ${pick(ANIMALS)}`
+
+/** A room's name, like "Sunny Garden". Places, so that nobody takes it for a person in the room. */
+export const randomRoomName = () => `${pick(MOODS)} ${pick(PLACES)}`

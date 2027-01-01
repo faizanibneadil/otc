@@ -73,7 +73,7 @@ for (const { path, title, heading, texts } of pages) {
 
       await main.locator('a[href="/"]').click()
       await expect(page).toHaveURL('/')
-      await expect(page.getByRole('button', { name: 'Create a new room' })).toBeInViewport({
+      await expect(page.getByRole('link', { name: 'Create a new room' })).toBeInViewport({
         ratio: 1,
       })
       expect(errors).toEqual([])

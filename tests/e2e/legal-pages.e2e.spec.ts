@@ -108,7 +108,7 @@ test('How it works leads to the place to create a room, and shows no date', asyn
   await expect(page.getByText('Last updated')).toHaveCount(0)
   await page.getByRole('main').getByRole('link', { name: 'Create or join a room' }).click()
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('link', { name: 'Create a new room' })).toBeInViewport({ ratio: 1 })
 })
 
 for (const [name, title] of [
@@ -119,7 +119,7 @@ for (const [name, title] of [
     await page.goto('/room/zzzzzzzzzz')
     await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()
     const opened = page.waitForEvent('popup')
-    await page.getByRole('main').getByRole('link', { name }).click()
+    await page.getByRole('contentinfo').getByRole('link', { name }).click()
     await expect(await opened).toHaveTitle(`${title} | OTC`)
   })
 }

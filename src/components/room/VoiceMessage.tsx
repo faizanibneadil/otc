@@ -60,7 +60,7 @@ export function VoiceMessage({ voice: { audio, seconds }, sentAt, mine }: VoiceM
   const started = playing || position > 0
 
   return (
-    <div dir="ltr" className="flex min-h-12 w-72 max-w-full items-center gap-1.5 pb-1">
+    <div dir="ltr" className="flex h-13 w-72 max-w-full items-center gap-1.5">
       <audio
         ref={audioRef}
         src={src}
@@ -109,7 +109,8 @@ export function VoiceMessage({ voice: { audio, seconds }, sentAt, mine }: VoiceM
         variant="ghost"
         size="icon"
         aria-label={playing ? 'Pause voice message' : 'Play voice message'}
-        className="hover:bg-current/10 hover:text-current"
+        // The icon is smaller than the button: without this it would be too far from the edge
+        className={cn('hover:bg-current/10 hover:text-current', !mine && '-ml-1.5')}
         onClick={toggle}
       >
         {playing ? (
@@ -119,7 +120,7 @@ export function VoiceMessage({ voice: { audio, seconds }, sentAt, mine }: VoiceM
         )}
       </Button>
       <div className="relative min-w-0 flex-1">
-        <div className={cn('relative h-7', !mine && 'text-primary')}>
+        <div className={cn('relative h-6', !mine && 'text-primary')}>
           {/* Invisible on top of the wave: it does the dragging, the keyboard and screen readers */}
           <input
             type="range"
@@ -157,8 +158,8 @@ export function VoiceMessage({ voice: { audio, seconds }, sentAt, mine }: VoiceM
             style={{ left: `${played * 100}%` }}
           />
         </div>
-        {/* Outside the layout, so that the wave itself lines up with the play button */}
-        <div className="absolute inset-x-0 top-full flex justify-between text-xs tabular-nums">
+        {/* Outside the layout, so that the wave itself is in the middle of the bubble */}
+        <div className="absolute inset-x-0 top-full flex justify-between pt-0.5 text-xs leading-none tabular-nums">
           <span>{formatTime(started ? position : seconds)}</span>
           <time dateTime={new Date(sentAt).toISOString()}>
             {new Date(sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}

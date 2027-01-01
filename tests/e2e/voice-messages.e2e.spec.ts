@@ -1,4 +1,4 @@
-import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Page, test } from '@playwright/test'
 
 // Chromium's fake microphone beeps once a second
 test.use({
@@ -52,13 +52,22 @@ test('hold, release, and the other person can play it', async ({ page, browser }
 
   for (const person of [page, friend]) await expect(playButton(person)).toBeVisible()
   await expect(friend.getByRole('log')).toContainText('0:02')
-  // The wave lines up with the play button
-  const middle = async (locator: Locator) => {
-    const box = (await locator.boundingBox())!
-    return box.y + box.height / 2
+  // Everything is in the middle of the bubble
+  for (const person of [page, friend]) {
+    const middles = await playButton(person).evaluate((button) => {
+      const bubble = button.closest('[dir="auto"]')!
+      return [
+        bubble,
+        button,
+        bubble.querySelector('input')!,
+        bubble.querySelector('.size-11')!,
+      ].map((element) => {
+        const { top, height } = element.getBoundingClientRect()
+        return top + height / 2
+      })
+    })
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1)
   }
-  const wave = friend.getByLabel('Position in the voice message')
-  expect(Math.abs((await middle(wave)) - (await middle(playButton(friend))))).toBeLessThan(1)
 
   // The fake microphone beeps, so a measured wave has both high and low bars
   const heights = () =>
@@ -66,7 +75,7 @@ test('hold, release, and the other person can play it', async ({ page, browser }
       .getByRole('log')
       .locator('[style*="height"]')
       .evaluateAll((bars) => bars.map((bar) => bar.clientHeight))
-  await expect.poll(async () => Math.max(...(await heights()))).toBeGreaterThan(20)
+  await expect.poll(async () => Math.max(...(await heights()))).toBeGreaterThan(15)
   expect(Math.min(...(await heights()))).toBeLessThan(6)
   await playButton(friend).click()
   await expect(friend.getByRole('button', { name: 'Pause voice message' })).toBeVisible()

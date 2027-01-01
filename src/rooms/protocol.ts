@@ -26,14 +26,19 @@ export type Voice = {
 /** WebSocket close code from the browser: the person left on purpose, not by a refresh or a lost network. */
 export const LEFT_CODE = 4000
 
-/** WebSocket close codes of a private room: it needs the right PIN, or it got too many wrong ones. */
+/**
+ * WebSocket close codes of a private room: it needs the right PIN, or it got too many wrong ones. Then
+ * the close reason is the milliseconds to wait, or empty if nobody new gets in anymore.
+ */
 export const PIN_NEEDED_CODE = 4401
 export const TOO_MANY_PINS_CODE = 4429
 
 export const MAX_ROOM_NAME_LENGTH = 30
 
+export const PIN_LENGTH = 6
+
 export const isPin = (value: unknown): value is string =>
-  typeof value === 'string' && /^[0-9]{4}$/.test(value)
+  typeof value === 'string' && value.length === PIN_LENGTH && /^[0-9]+$/.test(value)
 
 /** What the home page shows of a room. Its WebSocket sends the whole list again on every change. */
 export type OpenRoom = { roomId: string; isPrivate: boolean }

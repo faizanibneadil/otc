@@ -26,6 +26,8 @@ export function useChatRoom(roomId: string, createdPin?: string) {
   )
   /** Set while a private room keeps this person out. */
   const [pinProblem, setPinProblem] = useState<'missing' | 'wrong' | 'too-many'>()
+  /** On this browser's clock: when the next PIN may be tried. Undefined if never. */
+  const [pinAllowedAt, setPinAllowedAt] = useState<number>()
   /** Of a private room, once inside. */
   const [pin, setPin] = useState<string>()
   const typedPinRef = useRef(createdPin)
@@ -141,10 +143,11 @@ export function useChatRoom(roomId: string, createdPin?: string) {
         return true
       }
 
-      socket.onclose = ({ code }) => {
+      socket.onclose = ({ code, reason }) => {
         if (code === ROOM_ENDED_CODE) setStatus('ended')
         else if (code === PIN_NEEDED_CODE || code === TOO_MANY_PINS_CODE) {
           setPinProblem(code === TOO_MANY_PINS_CODE ? 'too-many' : typedPin ? 'wrong' : 'missing')
+          setPinAllowedAt(reason ? Date.now() + Number(reason) : undefined)
           setStatus('locked')
         } else reconnect()
       }
@@ -233,6 +236,8 @@ export function useChatRoom(roomId: string, createdPin?: string) {
     if (!sendVoiceRef.current?.(voice)) setUnsentVoice(voice)
   }
 
+  const allowPin = useCallback(() => setPinProblem('missing'), [])
+
   function enterPin(typedPin: string) {
     typedPinRef.current = typedPin
     setStatus('connecting')
@@ -241,6 +246,8 @@ export function useChatRoom(roomId: string, createdPin?: string) {
   return {
     status,
     pinProblem,
+    pinAllowedAt,
+    allowPin,
     enterPin,
     pin,
     senderId,

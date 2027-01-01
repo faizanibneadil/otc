@@ -3,7 +3,7 @@ import { formatTime } from '@/lib/utils'
 
 type CountdownProps = { closesAt: number; onTimeUp: () => void }
 
-/** Counts down to `closesAt`, then calls `onTimeUp`: the room can report its end 10 seconds late. */
+/** The time left until `closesAt`. Then calls `onTimeUp`: the room can report its end 10 seconds late. */
 export function Countdown({ closesAt, onTimeUp }: CountdownProps) {
   const [, tick] = useReducer((ticks: number) => ticks + 1, 0)
   const secondsLeft = Math.max(0, Math.round((closesAt - Date.now()) / 1000))
@@ -17,10 +17,5 @@ export function Countdown({ closesAt, onTimeUp }: CountdownProps) {
     return () => clearInterval(timer)
   }, [closesAt, onTimeUp])
 
-  return (
-    <span className="tabular-nums">
-      <span className="max-sm:sr-only">Closes in </span>
-      {formatTime(secondsLeft)}
-    </span>
-  )
+  return formatTime(secondsLeft)
 }

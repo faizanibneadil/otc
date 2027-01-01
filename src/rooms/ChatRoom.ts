@@ -30,15 +30,18 @@ const ROOM_LIMIT = 100
 /** A voice message counts as this many, because everyone in the room has to download it. */
 const VOICE_COST = 5
 
-// Wrong PINs allowed per network in a minute, and in the room's whole life. Everyone can see the
-// room on the home page, so without the second limit many networks together could try all 10,000.
-const NETWORK_PIN_LIMIT = 10
-const ROOM_PIN_LIMIT = 100
+// Wrong PINs allowed before a wait. A visitor is one browser tab, which a new tab or a script gets
+// around, so their network has a limit too. It is higher, because people on one WiFi share it.
+const PIN_WAIT = 10 * MINUTE
+const VISITOR_PIN_LIMIT = 4
+const NETWORK_PIN_LIMIT = 12
+// In the room's whole life, or many networks together could try all million PINs
+const ROOM_PIN_LIMIT = 1000
 
 type StoredMessage = Omit<ChatMessage, 'voice'>
 type Participant = { senderId: string; name: string; network?: string }
-type Attempt = { network?: string; sentAt: number }
-type Send = Attempt & { senderId: string }
+type Send = { senderId: string; network?: string; sentAt: number }
+type WrongPins = { count: number; lastAt: number }
 
 /**
  * One chat room. It exists from `create()` until `end()`, which deletes everything: when the last
@@ -53,9 +56,6 @@ export class ChatRoom extends Server {
    * seconds, and by then the list would be empty anyway.
    */
   private recentSends: Send[] = []
-
-  /** Of the last minute. Lost when the room sleeps, but the room's own limit is stored. */
-  private recentWrongPins: Attempt[] = []
 
   /** The last change to the home page's list, so that the next one waits for it. */
   private listing: Promise<unknown> = Promise.resolve()
@@ -91,8 +91,8 @@ export class ChatRoom extends Server {
     // Set when reconnecting: another room can have taken the name meanwhile
     const joinedAt = new URL(request.url).searchParams.get('createdAt')
     const isOpen = this.expiresAt && (!joinedAt || Number(joinedAt) === createdAt)
-    const refusal = isOpen ? await this.checkPin(request) : ROOM_ENDED_CODE
-    return refusal ? refusedResponse(refusal) : super.fetch(request)
+    const refusal = isOpen ? await this.checkPin(request) : refusedResponse(ROOM_ENDED_CODE)
+    return refusal ?? super.fetch(request)
   }
 
   async onStart() {
@@ -213,32 +213,52 @@ export class ChatRoom extends Server {
     return Math.min(lastActivityAt + IDLE_LIMIT, createdAt + MAX_LIFETIME, emptyUntil)
   }
 
-  /** Returns the close code for someone who may not enter. People who were in already need no PIN again. */
+  /** Returns the answer for someone who may not enter. People who were in already need no PIN again. */
   private async checkPin(request: Request) {
     const pin = this.ctx.storage.kv.get<string>('pin')
     if (!pin) return undefined
 
     const { searchParams } = new URL(request.url)
-    const key = searchParams.get('_pk')
-    if (key && this.knownName(await publicId(key))) return undefined
+    const visitor = await publicId(searchParams.get('_pk') ?? '')
+    if (this.knownName(visitor)) return undefined
+
+    const network = networkOf(request)
+    // Before looking at the PIN, or a right guess would still be let in
+    const blocked = this.pinBlock(visitor, network)
+    if (blocked) return blocked
 
     const typedPin = searchParams.get('pin')
-    if (!typedPin) return PIN_NEEDED_CODE
-
-    const now = Date.now()
-    const network = networkOf(request)
-    this.recentWrongPins = this.recentWrongPins.filter(({ sentAt }) => sentAt > now - MINUTE)
-    const byNetwork = this.recentWrongPins.filter((attempt) => attempt.network === network)
-    const wrongPins = this.ctx.storage.kv.get<number>('wrongPins') ?? 0
-    // Before looking at the PIN, or a right guess would still be let in
-    if (wrongPins >= ROOM_PIN_LIMIT || byNetwork.length >= NETWORK_PIN_LIMIT) {
-      return TOO_MANY_PINS_CODE
-    }
     if (typedPin === pin) return undefined
+    if (!typedPin) return refusedResponse(PIN_NEEDED_CODE)
 
-    this.recentWrongPins.push({ network, sentAt: now })
-    this.ctx.storage.kv.put('wrongPins', wrongPins + 1)
-    return PIN_NEEDED_CODE
+    const { kv } = this.ctx.storage
+    kv.put('wrongPins', (kv.get<number>('wrongPins') ?? 0) + 1)
+    for (const from of [visitor, network]) {
+      kv.put(`wrongPins:${from}`, { count: this.wrongPinsFrom(from).count + 1, lastAt: Date.now() })
+    }
+    return this.pinBlock(visitor, network) ?? refusedResponse(PIN_NEEDED_CODE)
+  }
+
+  /** The answer after too many wrong PINs, or undefined while another try is allowed. */
+  private pinBlock(visitor: string, network: string | undefined) {
+    const inRoom = this.ctx.storage.kv.get<number>('wrongPins') ?? 0
+    if (inRoom >= ROOM_PIN_LIMIT) return refusedResponse(TOO_MANY_PINS_CODE)
+
+    const byVisitor = this.wrongPinsFrom(visitor)
+    const byNetwork = this.wrongPinsFrom(network)
+    const since = Math.max(
+      byVisitor.count >= VISITOR_PIN_LIMIT ? byVisitor.lastAt : 0,
+      byNetwork.count >= NETWORK_PIN_LIMIT ? byNetwork.lastAt : 0,
+    )
+    return since
+      ? refusedResponse(TOO_MANY_PINS_CODE, `${since + PIN_WAIT - Date.now()}`)
+      : undefined
+  }
+
+  /** Starts over once the last wrong PIN is `PIN_WAIT` ago. Stored, because a quiet room loses its memory. */
+  private wrongPinsFrom(from: string | undefined) {
+    const stored = this.ctx.storage.kv.get<WrongPins>(`wrongPins:${from}`)
+    return stored && stored.lastAt + PIN_WAIT > Date.now() ? stored : { count: 0, lastAt: 0 }
   }
 
   /** Counts a message `cost` times towards the limits. Returns 0, or the milliseconds to wait if it is refused. */
@@ -342,10 +362,10 @@ function endConnection(connection: Connection) {
  * Accepts the socket only to close it, because browsers hide the status of a refused one.
  * A close from `onConnect` would reach the browser about 10 seconds late.
  */
-function refusedResponse(code: number) {
+function refusedResponse(code: number, reason?: string) {
   const { 0: client, 1: server } = new WebSocketPair()
   server.accept()
-  server.close(code)
+  server.close(code, reason)
   return new Response(null, { status: 101, webSocket: client })
 }
 

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnonymousChatRoomRouteImport } from './routes/anonymous-chat-room'
 import { Route as ChatWithoutPhoneNumberRouteImport } from './routes/chat-without-phone-number'
+import { Route as CreateRouteImport } from './routes/create'
 import { Route as DisappearingMessagesRouteImport } from './routes/disappearing-messages'
 import { Route as GroupChatWithoutAppRouteImport } from './routes/group-chat-without-app'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
@@ -35,6 +36,11 @@ const AnonymousChatRoomRoute = AnonymousChatRoomRouteImport.update({
 const ChatWithoutPhoneNumberRoute = ChatWithoutPhoneNumberRouteImport.update({
   id: '/chat-without-phone-number',
   path: '/chat-without-phone-number',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreateRoute = CreateRouteImport.update({
+  id: '/create',
+  path: '/create',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DisappearingMessagesRoute = DisappearingMessagesRouteImport.update({
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/anonymous-chat-room': typeof AnonymousChatRoomRoute
   '/chat-without-phone-number': typeof ChatWithoutPhoneNumberRoute
+  '/create': typeof CreateRoute
   '/disappearing-messages': typeof DisappearingMessagesRoute
   '/group-chat-without-app': typeof GroupChatWithoutAppRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/anonymous-chat-room': typeof AnonymousChatRoomRoute
   '/chat-without-phone-number': typeof ChatWithoutPhoneNumberRoute
+  '/create': typeof CreateRoute
   '/disappearing-messages': typeof DisappearingMessagesRoute
   '/group-chat-without-app': typeof GroupChatWithoutAppRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/anonymous-chat-room': typeof AnonymousChatRoomRoute
   '/chat-without-phone-number': typeof ChatWithoutPhoneNumberRoute
+  '/create': typeof CreateRoute
   '/disappearing-messages': typeof DisappearingMessagesRoute
   '/group-chat-without-app': typeof GroupChatWithoutAppRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -132,6 +141,7 @@ export interface FileRouteTypes {
     | '/'
     | '/anonymous-chat-room'
     | '/chat-without-phone-number'
+    | '/create'
     | '/disappearing-messages'
     | '/group-chat-without-app'
     | '/how-it-works'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/'
     | '/anonymous-chat-room'
     | '/chat-without-phone-number'
+    | '/create'
     | '/disappearing-messages'
     | '/group-chat-without-app'
     | '/how-it-works'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/'
     | '/anonymous-chat-room'
     | '/chat-without-phone-number'
+    | '/create'
     | '/disappearing-messages'
     | '/group-chat-without-app'
     | '/how-it-works'
@@ -175,6 +187,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnonymousChatRoomRoute: typeof AnonymousChatRoomRoute
   ChatWithoutPhoneNumberRoute: typeof ChatWithoutPhoneNumberRoute
+  CreateRoute: typeof CreateRoute
   DisappearingMessagesRoute: typeof DisappearingMessagesRoute
   GroupChatWithoutAppRoute: typeof GroupChatWithoutAppRoute
   HowItWorksRoute: typeof HowItWorksRoute
@@ -207,6 +220,13 @@ declare module '@tanstack/react-router' {
       path: '/chat-without-phone-number'
       fullPath: '/chat-without-phone-number'
       preLoaderRoute: typeof ChatWithoutPhoneNumberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/create': {
+      id: '/create'
+      path: '/create'
+      fullPath: '/create'
+      preLoaderRoute: typeof CreateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/disappearing-messages': {
@@ -279,6 +299,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnonymousChatRoomRoute: AnonymousChatRoomRoute,
   ChatWithoutPhoneNumberRoute: ChatWithoutPhoneNumberRoute,
+  CreateRoute: CreateRoute,
   DisappearingMessagesRoute: DisappearingMessagesRoute,
   GroupChatWithoutAppRoute: GroupChatWithoutAppRoute,
   HowItWorksRoute: HowItWorksRoute,

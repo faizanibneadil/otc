@@ -8,8 +8,8 @@ test('homepage hydrates without errors', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle('Temporary Chat Rooms, No Sign-Up | OTC One Time Chat')
   await expect(page.locator('h1')).toHaveText('Start a chat that disappears')
-  // Create is disabled in the server HTML and enabled by hydration
-  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeEnabled()
+  // Join is disabled in the server HTML and enabled by hydration
+  await expect(page.getByRole('button', { name: 'Join room' })).toBeEnabled()
   expect(errors).toEqual([])
 })
 
@@ -28,7 +28,8 @@ test('unknown paths return a 404 page', async ({ page }) => {
 test('Create a new room opens the room it created', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
   const created = page.waitForResponse('/api/rooms')
-  await page.getByRole('button', { name: 'Create a new room' }).click()
+  await page.getByRole('link', { name: 'Create a new room' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   const { roomId } = await (await created).json()
   await expect(page).toHaveURL(`/room/${roomId}`)
 })
@@ -36,7 +37,8 @@ test('Create a new room opens the room it created', async ({ page }) => {
 test('Create a new room says so when it fails', async ({ page }) => {
   await page.route('/api/rooms', (route) => route.fulfill({ status: 500 }))
   await page.goto('/', { waitUntil: 'networkidle' })
-  const button = page.getByRole('button', { name: 'Create a new room' })
+  await page.getByRole('link', { name: 'Create a new room' }).press('Enter')
+  const button = page.getByRole('button', { name: 'Create', exact: true })
   await button.press('Enter')
   await expect(page.getByText('The room could not be created')).toBeVisible()
   await expect(button).toBeEnabled()
@@ -44,26 +46,26 @@ test('Create a new room says so when it fails', async ({ page }) => {
 })
 
 for (const typed of [
-  'k7m2x9p4qd',
-  ' K7M2X 9P4QD ',
-  '“k7m2x9p4qd.”',
-  'https://otc.devslix.com/room/k7m2x9p4qd?utm_source=whatsapp',
+  'friday-plans',
+  ' Friday PLANS ',
+  '“friday-plans.”',
+  'https://otc.devslix.com/room/friday-plans?utm_source=whatsapp',
 ]) {
   test(`joining with "${typed}" opens the room`, async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' })
-    await page.getByLabel('Room ID').fill(typed)
-    await page.getByLabel('Room ID').press('Enter')
-    await expect(page).toHaveURL('/room/k7m2x9p4qd')
+    await page.getByLabel('Room name').fill(typed)
+    await page.getByLabel('Room name').press('Enter')
+    await expect(page).toHaveURL('/room/friday-plans')
   })
 }
 
-for (const typed of ['', 'hello', 'k7m2x9p4qdd', 'illouillou']) {
+for (const typed of ['', '!?', 'https://otc.devslix.com/room/%', 'x'.repeat(31)]) {
   test(`joining with "${typed}" shows an error`, async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' })
-    const input = page.getByLabel('Room ID')
+    const input = page.getByLabel('Room name')
     await input.fill(typed)
     await input.press('Enter')
-    await expect(page.getByText("That isn't a room ID")).toBeVisible()
+    await expect(page.getByText('Type the name of a room')).toBeVisible()
     await expect(input).toBeFocused()
     await expect(page).toHaveURL('/')
   })
@@ -75,7 +77,8 @@ test('Create and Join are disabled until the JavaScript has loaded', async ({
 }) => {
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Create a new room' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Join room' })).toBeDisabled()
+  await page.getByRole('link', { name: 'Create a new room' }).click()
+  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled()
   await page.close()
 })

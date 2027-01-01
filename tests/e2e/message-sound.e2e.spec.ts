@@ -1,5 +1,12 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
 
+test.use({
+  permissions: ['microphone'],
+  launchOptions: {
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  },
+})
+
 // One IP address may create only 10 rooms a minute, so every test gets its own
 test.beforeEach(async ({ context }) => {
   const byte = () => Math.floor(Math.random() * 256)
@@ -34,7 +41,8 @@ async function countSounds(page: Page) {
 async function createRoom(page: Page) {
   await countSounds(page)
   await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Create a new room' }).first().click()
+  await page.getByRole('link', { name: 'Create a new room' }).first().click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('1 person')).toBeVisible()
 }
 
@@ -118,5 +126,28 @@ test('messages missed while offline play one sound after reconnecting', async ({
 
   dropped = false
   await expect(page.getByText('Missed two')).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => sounds(page)).toBe(1)
+})
+
+test('a voice message plays the sound, and recording one keeps it quiet', async ({
+  page,
+  browser,
+}) => {
+  await createRoom(page)
+  const friend = await openLink(browser, page.url())
+
+  // A tap on the microphone goes on recording without holding
+  await page.getByRole('button', { name: 'Record voice message' }).click()
+  await expect(page.getByRole('button', { name: 'Delete voice message' })).toBeVisible()
+  await say(friend, page, 'While recording')
+  await page.waitForTimeout(1100)
+  expect(sounds(page)).toBe(0)
+
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(friend.getByRole('button', { name: 'Play voice message' })).toBeVisible()
+  await expect.poll(() => sounds(friend)).toBe(1)
+  expect(sounds(page)).toBe(0)
+
+  await say(friend, page, 'After recording')
   await expect.poll(() => sounds(page)).toBe(1)
 })

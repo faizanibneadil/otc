@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type ChatMessage, ROOM_ENDED_CODE, type ServerEvent } from '@/rooms/protocol'
+import { useMessageSound } from '@/rooms/useMessageSound'
 
 const MAX_RETRY_DELAY = 10_000
 /** A phone that changes networks can keep a dead socket that never reports its close. */
@@ -21,6 +22,7 @@ export function useChatRoom(roomId: string) {
 
   const sendRef = useRef<(text: string) => void>(undefined)
   const askServerRef = useRef<() => void>(undefined)
+  const playSound = useMessageSound()
   const ended = status === 'ended'
   /**
    * When the time is up, joins again to ask the room. Only its answer counts: after a locked phone or
@@ -34,9 +36,17 @@ export function useChatRoom(roomId: string) {
     const url = new URL(`/api/rooms/${roomId}?_pk=${privateKey(roomId)}`, location.href)
     url.protocol = url.protocol.replace('http', 'ws')
     let failures = 0
+    /** Undefined until the first join: the history someone finds on arrival is not news. */
+    let lastMessageId: number | undefined
     let retryTimer: ReturnType<typeof setTimeout>
     let waitTimer: ReturnType<typeof setInterval>
     let disconnect: (() => void) | undefined
+
+    function soundIfNew(messages: ChatMessage[], ownId: string) {
+      const seen = lastMessageId ?? Infinity
+      if (messages.some(({ id, senderId }) => id > seen && senderId !== ownId)) void playSound()
+      lastMessageId = messages.at(-1)?.id ?? lastMessageId ?? 0
+    }
 
     function connect() {
       const socket = new WebSocket(url)
@@ -86,12 +96,15 @@ export function useChatRoom(roomId: string) {
             setSenderId(event.senderId)
             setName(event.name)
             setMessages(event.messages)
+            // After a lost connection, this has the messages that were missed
+            soundIfNew(event.messages, ownId)
             setClosesAt(event.expiresAt + clockOffset)
             setStatus('open')
             break
           case 'message':
             if (event.message.senderId === ownId) confirm(event.message.text)
             setMessages((previous) => [...previous, event.message])
+            soundIfNew([event.message], ownId)
             setClosesAt(event.expiresAt + clockOffset)
             break
           case 'people':
@@ -123,7 +136,7 @@ export function useChatRoom(roomId: string) {
       clearInterval(waitTimer)
       disconnect?.()
     }
-  }, [roomId, ended])
+  }, [roomId, ended, playSound])
 
   function send() {
     const text = draft.trim()

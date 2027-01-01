@@ -379,6 +379,31 @@ test('running out of time while offline does not show the room as closed', async
   await expect(chat(page)).toHaveText('Youbefore')
 })
 
+test('a full room switches to a screen that explains the limit and offers a new room', async ({
+  page,
+}) => {
+  let joins = 0
+  let fillRoom = () => {}
+  await page.routeWebSocket('**/api/rooms/*', (socket) => {
+    joins++
+    socket.connectToServer()
+    fillRoom = () => {
+      socket.send(JSON.stringify({ type: 'full' }))
+      void socket.close({ code: 4404, reason: 'Room ended' })
+    }
+  })
+  await createRoom(page)
+  fillRoom()
+  await expect(page.getByRole('heading', { name: 'Message limit reached' })).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('A room can have up to 500 messages')
+  await expect(input(page)).toBeHidden()
+  // A reconnect would come after 1 second
+  await page.waitForTimeout(1500)
+  expect(joins).toBe(1)
+  await page.getByRole('link', { name: 'Create a new room' }).click()
+  await expect(page).toHaveURL('/create')
+})
+
 test('a room that ends during the chat closes the screen and is not joined again', async ({
   page,
 }) => {

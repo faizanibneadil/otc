@@ -5,6 +5,7 @@ import { isWithinLimit, networkOf } from '@/rooms/network.server'
 import {
   type ChatMessage,
   LEFT_CODE,
+  MAX_ROOM_MESSAGES,
   parseClientEvent,
   PIN_NEEDED_CODE,
   ROOM_ENDED_CODE,
@@ -19,9 +20,6 @@ export const MAX_LIFETIME = 60 * MINUTE
 
 /** How long an empty room waits when nobody left on purpose: a refresh or a lost network looks the same. */
 const EMPTY_LIMIT = MINUTE
-
-// shortcut: people who join see only the latest messages, add paging if rooms get busier than this
-const HISTORY_LIMIT = 500
 
 // Messages allowed in this room in any 10 seconds. A network is one IP address: it gets half of the
 // room, so someone posing as many senders cannot keep the others from writing.
@@ -47,7 +45,8 @@ type WrongPins = { count: number; lastAt: number }
 
 /**
  * One chat room. It exists from `create()` until `end()`, which deletes everything: when the last
- * person leaves, 5 minutes after the last message, and never later than 1 hour after creation.
+ * person leaves, 5 minutes after the last message, when someone writes more than the 500 messages it
+ * can have, and never later than 1 hour after creation.
  */
 export class ChatRoom extends Server {
   static options = { hibernate: true }
@@ -117,7 +116,7 @@ export class ChatRoom extends Server {
       senderId,
       name,
       pin: this.ctx.storage.kv.get('pin'),
-      messages: this.recentMessages(),
+      messages: this.allMessages(),
       createdAt: this.ctx.storage.kv.get('createdAt')!,
       expiresAt: this.expiresAt,
       now: Date.now(),
@@ -141,6 +140,11 @@ export class ChatRoom extends Server {
       return send(connection, { type: 'rate-limited', text, retryAfter })
     }
     if (!this.expiresAt) return endConnection(connection)
+    // Not at the last message itself, or nobody could read it
+    if (this.messageCount >= MAX_ROOM_MESSAGES) {
+      this.announce({ type: 'full' })
+      return this.end()
+    }
 
     const message: ChatMessage = this.saveMessage(connection.state, text)
     if (event.type === 'voice') message.voice = event.voice
@@ -318,11 +322,17 @@ export class ChatRoom extends Server {
       .one()
   }
 
-  private recentMessages() {
-    return this.ctx.storage.sql
-      .exec<StoredMessage>('SELECT * FROM messages ORDER BY id DESC LIMIT ?', HISTORY_LIMIT)
-      .toArray()
-      .reverse()
+  /** The newest ID, because messages are numbered from 1 and never deleted one by one. */
+  private get messageCount() {
+    return (
+      this.ctx.storage.sql
+        .exec<{ count: number | null }>('SELECT MAX(id) AS count FROM messages')
+        .one().count ?? 0
+    )
+  }
+
+  private allMessages() {
+    return this.ctx.storage.sql.exec<StoredMessage>('SELECT * FROM messages ORDER BY id').toArray()
   }
 
   private announcePeopleCount() {

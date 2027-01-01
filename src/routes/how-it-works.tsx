@@ -89,8 +89,8 @@ function HowItWorksPage() {
 
       <LegalSection title="Does it cost anything?">
         <p>
-          No, OTC is free. Rooms are for text only, so you cannot send photos or files.{' '}
-          <Link to="/">Create or join a room</Link>.
+          No, OTC is free. Rooms are for text and short voice messages, so you cannot send photos or
+          files. <Link to="/">Create or join a room</Link>.
         </p>
       </LegalSection>
     </LegalPage>

@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { VoiceMessage } from '@/components/room/VoiceMessage'
 import { cn } from '@/lib/utils'
 import type { ChatMessage } from '@/rooms/protocol'
 
@@ -13,7 +14,7 @@ export const MessageList = memo(function MessageList({ messages, ownId }: Messag
           No messages yet. Copy the room link and send it to the people you want here.
         </p>
       )}
-      {messages.map(({ id, senderId, senderName, text }, index) => {
+      {messages.map(({ id, senderId, senderName, text, voice }, index) => {
         const mine = senderId === ownId
         const startsRun = senderId !== messages[index - 1]?.senderId
         return (
@@ -30,15 +31,23 @@ export const MessageList = memo(function MessageList({ messages, ownId }: Messag
                 {mine ? 'You' : senderName}
               </span>
             )}
-            <p
+            <div
               dir="auto"
               className={cn(
                 'max-w-full rounded-3xl px-4 py-2.5 wrap-anywhere whitespace-pre-wrap',
                 mine ? 'bg-primary text-primary-foreground' : 'bg-card',
               )}
             >
-              {text}
-            </p>
+              {voice ? (
+                <VoiceMessage voice={voice} />
+              ) : (
+                text || (
+                  <i>
+                    Voice message. It was not saved, so only people here at the time can play it.
+                  </i>
+                )
+              )}
+            </div>
           </div>
         )
       })}

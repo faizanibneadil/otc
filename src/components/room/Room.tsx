@@ -1,7 +1,8 @@
 import { Link, useHydrated } from '@tanstack/react-router'
-import { Users } from 'lucide-react'
+import { ChevronLeft, ChevronUp, Lock, Mic, SendHorizontal, Trash2, Users } from 'lucide-react'
 import {
   type FormEvent,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -18,15 +19,27 @@ import { CopyLinkButton } from '@/components/room/CopyLinkButton'
 import { MessageList } from '@/components/room/MessageList'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
-import { MAX_MESSAGE_LENGTH } from '@/rooms/protocol'
+import { cn, formatTime } from '@/lib/utils'
+import { MAX_MESSAGE_LENGTH, type Voice } from '@/rooms/protocol'
 import { useChatRoom } from '@/rooms/useChatRoom'
+import { useVoiceRecorder } from '@/rooms/useVoiceRecorder'
+
+/** How far to slide from the microphone button, in pixels. */
+const CANCEL_DISTANCE = 100
+const LOCK_DISTANCE = 70
 
 export function Room({ roomId }: { roomId: string }) {
   const room = useChatRoom(roomId)
-  const { status, senderId, name, peopleCount, closesAt, draft, waitSeconds } = room
+  const { status, senderId, name, peopleCount, closesAt, draft, waitSeconds, unsentVoice } = room
   const scrollerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const sendButtonRef = useRef<HTMLButtonElement>(null)
+  const holdStartRef = useRef({ x: 0, y: 0 })
+  const recorder = useVoiceRecorder(status !== 'ended', (voice, sendNow) => {
+    if (sendNow) sendVoice(voice)
+    else room.setUnsentVoice(voice)
+  })
+  const { phase } = recorder
   const hydrated = useHydrated()
   // Not autoFocus: that would focus the input while it is still read-only
   useEffect(() => {
@@ -37,18 +50,52 @@ export function Room({ roomId }: { roomId: string }) {
   if (status === 'ended') return <RoomClosed />
 
   const tooLong = draft.trim().length > MAX_MESSAGE_LENGTH
-  const canSend = status === 'open' && !waitSeconds && !tooLong
+  const ready = status === 'open' && !waitSeconds
+  const canSend =
+    phase === 'locked' || (phase === 'idle' && ready && (unsentVoice !== undefined || !tooLong))
 
   function send(event: FormEvent) {
     event.preventDefault()
     if (!canSend) return
+    if (phase === 'locked') return recorder.stop('send')
+    if (unsentVoice) return sendVoice(unsentVoice)
     room.send()
+    scrollToNewest()
+  }
+
+  function sendVoice(voice: Voice) {
+    room.sendVoice(voice)
+    scrollToNewest()
+  }
+
+  function scrollToNewest() {
     // The list is laid out from the bottom, so 0 is the newest message
     scrollerRef.current?.scrollTo({ top: 0 })
   }
 
+  function hold(event: PointerEvent) {
+    if (event.button !== 0) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    holdStartRef.current = { x: event.clientX, y: event.clientY }
+    void recorder.start('holding')
+  }
+
+  function slide(event: PointerEvent) {
+    if (phase !== 'holding') return
+    if (holdStartRef.current.x - event.clientX > CANCEL_DISTANCE) recorder.stop('discard')
+    else if (holdStartRef.current.y - event.clientY > LOCK_DISTANCE) recorder.lock()
+  }
+
+  function discardVoice() {
+    recorder.stop('discard')
+    room.setUnsentVoice(undefined)
+  }
+
   let notice: ReactNode = null
-  if (status === 'connecting') notice = senderId ? 'Connection lost. Reconnecting…' : 'Connecting…'
+  if (phase === 'holding') notice = 'Release to send, slide up to lock'
+  else if (phase === 'locked') notice = 'Recording. Press send when you are done.'
+  else if (status === 'connecting')
+    notice = senderId ? 'Connection lost. Reconnecting…' : 'Connecting…'
   else if (waitSeconds) {
     notice = (
       <>
@@ -57,8 +104,12 @@ export function Room({ roomId }: { roomId: string }) {
         <span aria-hidden="true">Try again in {waitSeconds} sec.</span>
       </>
     )
-  } else if (tooLong) notice = `Messages can have up to ${MAX_MESSAGE_LENGTH} characters.`
-  else {
+  } else if (room.sendingVoice) notice = 'Sending voice message…'
+  else if (unsentVoice) notice = 'Your voice message is not sent yet.'
+  else if (tooLong) notice = `Messages can have up to ${MAX_MESSAGE_LENGTH} characters.`
+  else if (recorder.failed && !draft) {
+    notice = 'Cannot use the microphone. Allow it in your browser and try again.'
+  } else {
     notice = (
       <>
         You are <span className="font-medium">{name}</span>
@@ -112,23 +163,101 @@ export function Room({ roomId }: { roomId: string }) {
               {notice}
             </p>
             <div className="flex gap-2">
-              <Input
-                ref={inputRef}
-                aria-label="Message"
-                placeholder="Message"
-                name="message"
-                dir="auto"
-                autoComplete="off"
-                enterKeyHint="send"
-                // Text typed before the JavaScript has loaded would be lost
-                readOnly={!hydrated}
-                value={draft}
-                onChange={(event) => room.setDraft(event.target.value)}
-                className="h-12 bg-card px-5 md:text-base"
-              />
+              <div className="relative min-w-0 flex-1">
+                <Input
+                  ref={inputRef}
+                  aria-label="Message"
+                  placeholder="Message"
+                  name="message"
+                  dir="auto"
+                  autoComplete="off"
+                  enterKeyHint="send"
+                  // Text typed before the JavaScript has loaded would be lost
+                  readOnly={!hydrated}
+                  value={draft}
+                  onChange={(event) => room.setDraft(event.target.value)}
+                  className="h-12 bg-card px-5 md:text-base"
+                />
+                {/* On top of the input, which keeps its focus: otherwise a phone's keyboard would close
+                  and move the microphone away from the finger that holds it */}
+                {(phase !== 'idle' || unsentVoice) && (
+                  <div className="absolute inset-0 flex items-center gap-3 rounded-3xl bg-card px-5">
+                    {phase !== 'holding' && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Delete voice message"
+                        className="-ml-2"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={({ detail }) => {
+                          discardVoice()
+                          // This button goes away, so a keyboard user would lose their place
+                          if (detail === 0) inputRef.current?.focus()
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                    {phase === 'idle' ? (
+                      <Mic aria-hidden="true" className="size-5 text-primary" />
+                    ) : (
+                      <span className="size-3 rounded-full bg-primary motion-safe:animate-pulse" />
+                    )}
+                    <span className="tabular-nums">
+                      {formatTime(phase === 'idle' ? unsentVoice!.seconds : recorder.seconds)}
+                    </span>
+                    {phase === 'holding' && (
+                      <span className="ml-auto flex items-center gap-1 text-sm whitespace-nowrap">
+                        <ChevronLeft aria-hidden="true" className="size-4" />
+                        Slide to cancel
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className={cn('relative', (phase === 'locked' || unsentVoice) && 'hidden')}>
+                {phase === 'holding' && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-full mb-4 flex flex-col items-center gap-2 rounded-full bg-card py-3 shadow-md"
+                  >
+                    <Lock className="size-4" />
+                    <ChevronUp className="size-4 motion-safe:animate-bounce" />
+                  </span>
+                )}
+                <Button
+                  variant="outline"
+                  size="icon-xl"
+                  aria-label="Record voice message"
+                  disabled={!senderId || room.sendingVoice}
+                  // Without touch-none, sliding would scroll the page and end the hold
+                  className={cn(
+                    'touch-none border-transparent bg-card [-webkit-touch-callout:none]',
+                    phase === 'holding' &&
+                      'z-10 scale-125 bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
+                  )}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onContextMenu={(event) => event.preventDefault()}
+                  onPointerDown={hold}
+                  onPointerMove={slide}
+                  onPointerUp={() => recorder.release('send')}
+                  // The browser or the phone interrupted, so this was not a decision to send
+                  onPointerCancel={() => recorder.release('keep')}
+                  // Keyboards and screen readers cannot hold, so for them it starts locked
+                  onClick={({ detail }) => {
+                    if (detail !== 0) return
+                    void recorder.start('locked')
+                    sendButtonRef.current?.focus()
+                  }}
+                >
+                  <Mic />
+                </Button>
+              </div>
               <Button
+                ref={sendButtonRef}
                 type="submit"
-                size="xl"
+                size="icon-xl"
+                aria-label="Send"
                 disabled={!canSend}
                 // Keeps keyboard focus on Send while it waits. Not before the first connection:
                 // until then only a really disabled button stops Enter from reloading the page.
@@ -136,7 +265,7 @@ export function Room({ roomId }: { roomId: string }) {
                 // Keeps the input focused, so a phone's keyboard stays open
                 onMouseDown={(event) => event.preventDefault()}
               >
-                Send
+                <SendHorizontal />
               </Button>
             </div>
             <LegalNote className="pt-2" />

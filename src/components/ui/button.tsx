@@ -18,6 +18,7 @@ const buttonVariants = cva(
         lg: 'h-10 gap-1.5 px-4',
         xl: 'h-12 gap-2 px-6 text-base',
         icon: 'size-9',
+        'icon-xl': "size-12 [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

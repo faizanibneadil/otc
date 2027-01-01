@@ -65,8 +65,9 @@ function ChatWithoutPhoneNumberPage() {
       <LegalSection title="When a phone number is the better choice">
         <p>
           Use your number or an app when you need to reach the person next week, send photos or make
-          a call. A room holds text only and lasts for one hour at most. If you mainly want to know
-          who can see what, read about <Link to="/anonymous-chat-room">anonymous chat rooms</Link>.
+          a call. A room holds text and short voice messages, and lasts for one hour at most. If you
+          mainly want to know who can see what, read about{' '}
+          <Link to="/anonymous-chat-room">anonymous chat rooms</Link>.
         </p>
       </LegalSection>
     </LegalPage>

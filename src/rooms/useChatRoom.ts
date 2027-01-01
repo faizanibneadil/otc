@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type ChatMessage, ROOM_ENDED_CODE, type ServerEvent } from '@/rooms/protocol'
+import { type ChatMessage, ROOM_ENDED_CODE, type ServerEvent, type Voice } from '@/rooms/protocol'
 
 const MAX_RETRY_DELAY = 10_000
 /** A phone that changes networks can keep a dead socket that never reports its close. */
 const ECHO_TIMEOUT = 10_000
+/** A voice message can take much longer to upload on a slow connection. */
+const VOICE_ECHO_TIMEOUT = 60_000
 
 /** Joins a room and stays in it until it ends, reconnecting when the network drops. */
 export function useChatRoom(roomId: string) {
@@ -19,7 +21,13 @@ export function useChatRoom(roomId: string) {
   /** Seconds to wait after sending too fast, 0 when sending is allowed. */
   const [waitSeconds, setWaitSeconds] = useState(0)
 
+  const [sendingVoice, setSendingVoice] = useState(false)
+  /** A recording that was not sent, or that the room did not accept. */
+  const [unsentVoice, setUnsentVoice] = useState<Voice>()
+
   const sendRef = useRef<(text: string) => void>(undefined)
+  /** Returns false when there is no connection to send on. */
+  const sendVoiceRef = useRef<(voice: Voice) => boolean>(undefined)
   const askServerRef = useRef<() => void>(undefined)
   const ended = status === 'ended'
   /**
@@ -43,12 +51,26 @@ export function useChatRoom(roomId: string) {
       let clockOffset = 0
       let ownId = ''
       let unconfirmed: string[] = []
+      let uploading: Voice | undefined
       let echoTimer: ReturnType<typeof setTimeout>
 
       const confirm = (text: string) => {
         const index = unconfirmed.indexOf(text)
         if (index >= 0) unconfirmed.splice(index, 1)
+        if (!unconfirmed.length && !uploading) clearTimeout(echoTimer)
+      }
+
+      const endUpload = (unsent?: Voice) => {
+        if (!uploading) return
+        uploading = undefined
+        setSendingVoice(false)
+        setUnsentVoice(unsent)
         if (!unconfirmed.length) clearTimeout(echoTimer)
+      }
+
+      const expectEcho = () => {
+        clearTimeout(echoTimer)
+        echoTimer = setTimeout(reconnect, uploading ? VOICE_ECHO_TIMEOUT : ECHO_TIMEOUT)
       }
 
       disconnect = () => {
@@ -62,6 +84,7 @@ export function useChatRoom(roomId: string) {
         askServerRef.current = undefined
         setStatus('connecting')
         giveBack(unconfirmed)
+        endUpload(uploading)
         unconfirmed = []
         retryTimer = setTimeout(connect, delay)
       }
@@ -69,8 +92,17 @@ export function useChatRoom(roomId: string) {
       sendRef.current = (text) => {
         socket.send(JSON.stringify({ type: 'message', text }))
         unconfirmed.push(text)
-        clearTimeout(echoTimer)
-        echoTimer = setTimeout(reconnect, ECHO_TIMEOUT)
+        expectEcho()
+      }
+
+      sendVoiceRef.current = (voice) => {
+        if (socket.readyState !== WebSocket.OPEN) return false
+        socket.send(JSON.stringify({ type: 'voice', voice }))
+        uploading = voice
+        setSendingVoice(true)
+        setUnsentVoice(undefined)
+        expectEcho()
+        return true
       }
 
       socket.onclose = ({ code }) => (code === ROOM_ENDED_CODE ? setStatus('ended') : reconnect())
@@ -85,12 +117,21 @@ export function useChatRoom(roomId: string) {
             ownId = event.senderId
             setSenderId(event.senderId)
             setName(event.name)
-            setMessages(event.messages)
+            // The room does not keep recordings, so the ones heard here stay playable after a reconnect
+            setMessages((previous) =>
+              event.messages.map(
+                (message) =>
+                  (!message.text && previous.find(({ id }) => id === message.id)) || message,
+              ),
+            )
             setClosesAt(event.expiresAt + clockOffset)
             setStatus('open')
             break
           case 'message':
-            if (event.message.senderId === ownId) confirm(event.message.text)
+            if (event.message.senderId === ownId) {
+              if (!event.message.voice) confirm(event.message.text)
+              else if (event.message.voice.audio === uploading?.audio) endUpload()
+            }
             setMessages((previous) => [...previous, event.message])
             setClosesAt(event.expiresAt + clockOffset)
             break
@@ -98,8 +139,10 @@ export function useChatRoom(roomId: string) {
             setPeopleCount(event.count)
             break
           case 'rate-limited':
-            confirm(event.text)
-            giveBack([event.text])
+            if (event.text) {
+              confirm(event.text)
+              giveBack([event.text])
+            } else endUpload(uploading)
             setWaitSeconds(Math.ceil(event.retryAfter / 1000))
             clearInterval(waitTimer)
             waitTimer = setInterval(
@@ -132,6 +175,10 @@ export function useChatRoom(roomId: string) {
     setDraft('')
   }
 
+  function sendVoice(voice: Voice) {
+    if (!sendVoiceRef.current?.(voice)) setUnsentVoice(voice)
+  }
+
   return {
     status,
     senderId,
@@ -143,6 +190,10 @@ export function useChatRoom(roomId: string) {
     setDraft,
     waitSeconds,
     send,
+    sendingVoice,
+    unsentVoice,
+    setUnsentVoice,
+    sendVoice,
     checkEnded,
   }
 }

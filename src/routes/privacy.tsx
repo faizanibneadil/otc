@@ -20,7 +20,7 @@ function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="30 December 2026"
+      updated="1 January 2027"
       intro="OTC has no accounts and does not ask for your name. This page says what it does handle, why, and for how long."
     >
       <LegalSection title="Who is responsible">
@@ -37,6 +37,13 @@ function PrivacyPage() {
           tell each other apart. They are not linked to your real name, an email address or a phone
           number. For each message, the room stores its text, the time it was sent, and the code and
           random name of its sender.
+        </p>
+        <p>
+          Voice messages are different. The browser asks for your permission before it uses the
+          microphone, and records only while you record a message. Our server passes the recording
+          on to the people who are in the room at that moment and does not store it. The room only
+          keeps a note that a voice message was sent, when and by whom. The recording stays in the
+          open pages of the people who received it until they close or refresh them.
         </p>
         <p>
           Anyone who has the room ID or link can read the messages, including people who join later,

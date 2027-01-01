@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from 'react'
+import { formatTime } from '@/lib/utils'
 
 type CountdownProps = { closesAt: number; onTimeUp: () => void }
 
@@ -19,7 +20,7 @@ export function Countdown({ closesAt, onTimeUp }: CountdownProps) {
   return (
     <span className="tabular-nums">
       <span className="max-sm:sr-only">Closes in </span>
-      {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+      {formatTime(secondsLeft)}
     </span>
   )
 }

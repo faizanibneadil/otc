@@ -32,13 +32,13 @@ function TermsPage() {
 
       <LegalSection title="What OTC does">
         <p>
-          OTC gives you temporary chat rooms for text messages. It is free and needs no account. A
-          room closes when the last person leaves it, or one minute later if they only closed the
-          tab or lost the connection. It also closes five minutes after its last message, or five
-          minutes after it was created if nobody writes, and always one hour after it was created.
-          Its messages are then deleted and cannot be opened again by anyone who was in it, so copy
-          what you need before that. Our hosting provider may keep recovery copies for up to 30
-          days.
+          OTC gives you temporary chat rooms for text and voice messages. It is free and needs no
+          account. A room closes when the last person leaves it, or one minute later if they only
+          closed the tab or lost the connection. It also closes five minutes after its last message,
+          or five minutes after it was created if nobody writes, and always one hour after it was
+          created. Its messages are then deleted and cannot be opened again by anyone who was in it,
+          so copy what you need before that. Our hosting provider may keep recovery copies for up to
+          30 days.
         </p>
       </LegalSection>
 
@@ -78,8 +78,8 @@ function TermsPage() {
 
       <LegalSection title="Your messages">
         <p>
-          You are responsible for what you write, and it stays yours. You allow us to store your
-          messages and show them to the people in the room, only as needed to run the chat.
+          You are responsible for what you write or say, and it stays yours. You allow us to store
+          your messages and show them to the people in the room, only as needed to run the chat.
         </p>
         <p>
           We do not review messages before they appear. To report abuse, write to {operator.email}{' '}

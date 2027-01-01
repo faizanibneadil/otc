@@ -203,3 +203,33 @@ test('the list appears and stays current where WebSockets are blocked', async ({
   await page.route('/api/rooms', (route) => route.fulfill({ json: [] }))
   await expect(page.getByRole('region', { name: 'Open rooms' })).toHaveCount(0, { timeout: 8000 })
 })
+
+test('a list connection without an answer is given up, so that it cannot hold back a room in another tab', async ({
+  page,
+}) => {
+  let attempts = 0
+  let closed = 0
+  await page.routeWebSocket('**/api/rooms', (socket) => {
+    attempts++
+    socket.onClose(() => void closed++)
+  })
+  await page.clock.install()
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.clock.runFor(1000)
+  await expect.poll(() => attempts).toBe(1)
+  await page.clock.runFor(5000)
+  await expect.poll(() => [attempts, closed]).toEqual([2, 1])
+
+  // In the background it does not wait at all
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  await setHidden(true)
+  await expect.poll(() => closed).toBe(2)
+  await page.clock.runFor(30_000)
+  expect(attempts).toBe(2)
+  await setHidden(false)
+  await expect.poll(() => attempts).toBe(3)
+})

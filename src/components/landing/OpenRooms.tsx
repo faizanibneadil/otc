@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { RoomAvatar } from '@/components/room/RoomAvatar'
 import { type OpenRoom, roomName } from '@/rooms/protocol'
 
+/** A browser waits minutes for an answer, and Chrome holds back the connection of a room in another tab meanwhile. */
+const ANSWER_TIMEOUT = 5000
 const RETRY_DELAY = 3000
 
 /** Undefined until the list arrives. After that it stays current by itself. */
@@ -29,12 +31,16 @@ function useOpenRooms() {
 
     function connect() {
       disconnect()
+      if (document.hidden) return
       socket = new WebSocket(url)
+      retryTimer = setTimeout(connect, ANSWER_TIMEOUT)
       socket.onmessage = ({ data }) => {
+        clearTimeout(retryTimer)
         live = true
         setRooms(JSON.parse(data))
       }
       socket.onclose = () => {
+        clearTimeout(retryTimer)
         live = false
         retryTimer = setTimeout(connect, RETRY_DELAY)
         void poll()
@@ -56,7 +62,10 @@ function useOpenRooms() {
 
     /** After sleeping in the background or a network change, a dead socket can look open for minutes. */
     function refresh() {
-      if (document.hidden) return
+      if (document.hidden) {
+        if (!live) disconnect()
+        return
+      }
       connect()
       void poll()
     }

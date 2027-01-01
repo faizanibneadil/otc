@@ -78,9 +78,8 @@ function PrivacyPage() {
             <strong>Server logs.</strong> When our server handles a request, for example when you
             create, open or join a room, a log entry is made with details such as the time, the
             address of the page or room, your IP address, your approximate location based on it, and
-            your browser type. For a private room the address can include the PIN that was entered.
-            Logs do not contain the text of messages. They are kept for up to 7 days, and we use
-            them to find faults and abuse.
+            your browser type. Logs do not contain PINs or the text of messages. They are kept for
+            up to 7 days, and we use them to find faults and abuse.
           </li>
         </ul>
       </LegalSection>

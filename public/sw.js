@@ -10,7 +10,7 @@ const offlinePage = `<!doctype html>
       body { min-height: 100svh; margin: 0; padding: 1.5rem; box-sizing: border-box; display: grid; place-content: center; justify-items: center; text-align: center; background: #c10007; color: #fff; font-family: system-ui, sans-serif; line-height: 1.5; }
       h1 { margin: 0; font-size: 2rem; }
       p { margin: 0.75rem 0 1.5rem; max-width: 40ch; }
-      button { min-height: 3rem; padding: 0 1.5rem; border: 0; border-radius: 1.5rem; background: #fff; color: #1c1917; font: 500 1rem system-ui, sans-serif; }
+      button { min-height: 3rem; padding: 0 1.5rem; border: 0; border-radius: 0.65rem; background: #fff; color: #1c1917; font: 500 1rem system-ui, sans-serif; }
       button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
     </style>
   </head>

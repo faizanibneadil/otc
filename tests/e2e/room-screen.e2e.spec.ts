@@ -442,6 +442,24 @@ test('a room that is still open stays open when the time shown has run out', asy
   await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
 })
 
+test('reconnecting tells the room which one this person was in', async ({ page }) => {
+  const { roomId } = await (await page.request.post('/api/rooms')).json()
+  const addresses: string[] = []
+  let drop = () => {}
+  await page.routeWebSocket(`**/api/rooms/${roomId}**`, (socket) => {
+    addresses.push(socket.url())
+    socket.connectToServer()
+    drop = () => void socket.close()
+  })
+  await page.goto(`/room/${roomId}`)
+  await expect(sendButton(page)).toBeEnabled()
+  drop()
+  await expect.poll(() => addresses.length).toBe(2)
+  expect(addresses[0]).not.toContain('createdAt')
+  expect(addresses[1]).toMatch(/createdAt=\d{13}/)
+  await expect(sendButton(page)).toBeEnabled()
+})
+
 test('joining has a screen of its own, which says what to do when it takes long', async ({
   page,
 }) => {

@@ -7,6 +7,8 @@ import { type OpenRoom, roomName } from '@/rooms/protocol'
 /** A browser waits minutes for an answer, and Chrome holds back the connection of a room in another tab meanwhile. */
 const ANSWER_TIMEOUT = 5000
 const RETRY_DELAY = 3000
+/** Every poll counts towards the hosting plan's daily requests. */
+const POLL_DELAY = 20_000
 
 /** Undefined until the list arrives. After that it stays current by itself. */
 function useOpenRooms() {
@@ -17,6 +19,7 @@ function useOpenRooms() {
     url.protocol = url.protocol.replace('http', 'ws')
     let socket: WebSocket | undefined
     let live = false
+    let polledAt = 0
     // Not right away, for the same reason as in useChatRoom.ts
     let retryTimer = setTimeout(connect)
     const pollTimer = setInterval(poll, RETRY_DELAY)
@@ -43,20 +46,20 @@ function useOpenRooms() {
         clearTimeout(retryTimer)
         live = false
         retryTimer = setTimeout(connect, RETRY_DELAY)
-        void poll()
       }
     }
 
     /** Some browser extensions, VPNs and office networks block WebSockets, so ask the normal way meanwhile. */
     async function poll() {
-      if (live || document.hidden) return
+      if (live || document.hidden || Date.now() - polledAt < POLL_DELAY) return
+      polledAt = Date.now()
       try {
         const response = await fetch('/api/rooms')
         if (!response.ok) return
         const list = (await response.json()) as OpenRoom[]
         if (!live) setRooms(list)
       } catch {
-        // Offline: the next try is seconds away
+        // Offline: the next try comes by itself
       }
     }
 

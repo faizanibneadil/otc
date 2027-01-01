@@ -88,7 +88,11 @@ export class ChatRoom extends Server {
   }
 
   async fetch(request: Request) {
-    const refusal = this.expiresAt ? await this.checkPin(request) : ROOM_ENDED_CODE
+    const createdAt = this.ctx.storage.kv.get<number>('createdAt')
+    // Set when reconnecting: another room can have taken the name meanwhile
+    const joinedAt = new URL(request.url).searchParams.get('createdAt')
+    const isOpen = this.expiresAt && (!joinedAt || Number(joinedAt) === createdAt)
+    const refusal = isOpen ? await this.checkPin(request) : ROOM_ENDED_CODE
     return refusal ? refusedResponse(refusal) : super.fetch(request)
   }
 
@@ -114,6 +118,7 @@ export class ChatRoom extends Server {
       name,
       pin: this.ctx.storage.kv.get('pin'),
       messages: this.recentMessages(),
+      createdAt: this.ctx.storage.kv.get('createdAt')!,
       expiresAt: this.expiresAt,
       now: Date.now(),
     })

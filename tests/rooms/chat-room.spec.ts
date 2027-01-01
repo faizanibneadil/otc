@@ -712,6 +712,22 @@ describe('deletion', () => {
     await expectDeleted(roomId, [ali])
   })
 
+  test('someone who reconnects does not end up in a new room with the same name', async () => {
+    const roomId = await createRoom({ name: 'reused' })
+    const { createdAt } = (await join(roomId, 'ali')).welcome
+    const reconnect = () => connect(roomId, `ali&createdAt=${createdAt}`)
+    const back = await reconnect()
+    await vi.waitFor(() => expect(back.welcomes()).toHaveLength(1))
+
+    setMinute(5)
+    await fireAlarm(roomId)
+    await createRoom({ name: 'reused' })
+    const late = await reconnect()
+    await vi.waitFor(() => expect(late.closeCode()).toBe(ROOM_ENDED_CODE))
+    expect(late.welcomes()).toEqual([])
+    await join(roomId, 'ali')
+  })
+
   test('one room ending does not touch another', async () => {
     const [ending, other] = [await createRoom(), await createRoom()]
     const sara = await join(other)

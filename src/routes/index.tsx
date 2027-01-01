@@ -59,13 +59,13 @@ function HomePage() {
             <InstallBubble className="[@media(max-height:24rem)]:hidden" />
           </div>
         </div>
-        <main className="flex flex-col items-center gap-8 px-4 text-center sm:px-6">
+        <main className="flex flex-col items-center gap-8 px-4 text-center [@media(max-height:25rem)]:gap-4 sm:px-6">
           <h1 className="max-w-full font-heading text-4xl font-bold tracking-tight text-balance wrap-break-word md:text-5xl">
             Start a chat that disappears
           </h1>
           <RoomStarter />
         </main>
-        {/* In the last row, so that rooms coming and going move nothing */}
+        {/* In the last row, so that rooms coming and going move nothing above it */}
         <OpenRooms />
       </div>
       <AdSlot />
